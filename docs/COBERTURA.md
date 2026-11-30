@@ -61,13 +61,14 @@ lógica propia, y los módulos de datos estáticos (`data/`).
 
 ## 4. Inventario de pruebas
 
-### Frontend — 32 pruebas en 6 archivos
+### Frontend — 38 pruebas en 7 archivos
 
 | Archivo | Pruebas | Qué verifica |
 |---|---|---|
+| `lib/valoracion.test.js` | 4 | Promedio de los niveles por competencia: caso normal, todos destacados, niveles faltantes y sin ninguno |
 | `lib/carpeta.test.js` | 4 | Normalización de nombres a minúsculas sin tildes y armado de la carpeta con el CV y las plantillas de la familia |
 | `components/FichaCandidato.test.jsx` | 2 | Render del candidato, cargo y tipo; y que el clic propague `onAbrir` |
-| `components/FormularioSolicitud.test.jsx` | 4 | Errores al enviar vacío, que no llame a `onCrear` con errores, el envío válido, y los campos condicionales del movimiento interno |
+| `components/FormularioSolicitud.test.jsx` | 6 | Errores al enviar vacío, que no llame a `onCrear` con errores, el envío válido, los campos condicionales del movimiento interno, y el correo que se arma desde el nombre y deja de seguirlo al escribirse a mano |
 | `components/DetalleSolicitud.test.jsx` | 14 | Estado sin carpeta, enlace a Drive, enlace al evento, formulario de entrevista antes de agendar, avance directo en otras etapas, descarte, la justificación obligatoria de los niveles negativos, y la edición de datos: botón oculto sin permiso, validaciones, guardado separado de candidato y solicitud, datos del movimiento interno, error del servidor y cancelación |
 | `components/InformeIA.test.jsx` | 6 | Estado sin notas, borrador editable, que suba el texto corregido y no el original, los dos caminos de error, y el enlace al informe ya subido |
 | `services/peticion.test.js` | 2 | Que el token viaje en el encabezado `Authorization` y que un 401 cierre la sesión |
@@ -102,27 +103,28 @@ pruebas verifican el comportamiento del API, no el de los servicios externos.
 ## 6. Resultados
 
 ```
-Frontend   32 pruebas · 6 archivos · todas pasan
+Frontend   38 pruebas · 7 archivos · todas pasan
 Backend    21 pruebas · 1 archivo  · todas pasan
-Total      53 pruebas
+Total      59 pruebas
 ```
 
 ### Cobertura del frontend
 
 ```
-Statements   89.43%  (220/246)
-Branches     80.73%
-Functions    91.80%
-Lines        90.17%
+Statements   90.29%
+Branches     81.06%
+Functions    92.85%
+Lines        90.87%
 ```
 
 | Archivo | Statements | Branches |
 |---|---|---|
+| `valoracion.js` | 100% | 100% |
 | `InformeIA.jsx` | 100% | 95.83% |
 | `carpeta.js` | 100% | 50% |
 | `FichaCandidato.jsx` | 100% | 50% |
-| `DetalleSolicitud.jsx` | 88.57% | 83.16% |
-| `FormularioSolicitud.jsx` | 88.46% | 81.03% |
+| `FormularioSolicitud.jsx` | 90.00% | 83.33% |
+| `DetalleSolicitud.jsx` | 88.78% | 81.30% |
 | `peticion.js` | 87.50% | 72.72% |
 | `almacenSesion.js` | 85.71% | 100% |
 | `FormularioEntrevista.jsx` | 76.19% | 70% |
@@ -156,7 +158,7 @@ sin aportar información.
 
 ## 7. Brechas conocidas
 
-- **`DetalleSolicitud.jsx` (88.6%)** es el componente más grande del proyecto y
+- **`DetalleSolicitud.jsx` (88.8%)** es el componente más grande del proyecto y
   concentra la ficha completa: edición de datos, evaluación por competencias,
   entrevista e informe. Subió desde 60% al agregar seis pruebas del modo de
   edición de datos. Lo que queda sin cubrir son mensajes de validación

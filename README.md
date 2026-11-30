@@ -133,9 +133,10 @@ npm run dev
 
 La aplicación queda en `http://localhost:5173`.
 
-Opcionalmente, `psicolab/.env` admite `VITE_CORREO_DEMO` con un correo que el
-formulario de solicitud trae precargado. Sirve para las demostraciones y queda
-vacío si no se define.
+Opcionalmente, `psicolab/.env` admite `VITE_DOMINIO_DEMO` con un dominio
+ficticio. Cuando está definido, el formulario arma el correo del candidato a
+partir de su nombre, de modo que cada uno tenga el suyo. Si se escribe el
+correo a mano, deja de seguir al nombre.
 
 ## Usuarios de prueba
 
@@ -155,7 +156,7 @@ La API valida el token y el permiso del rol en cada endpoint: sin token responde
 
 ## Pruebas
 
-El proyecto tiene **53 pruebas automatizadas**: 32 en el frontend y 21 en la API.
+El proyecto tiene **59 pruebas automatizadas**: 38 en el frontend y 21 en la API.
 El alcance, el uso de mocks y la cobertura por archivo están documentados en
 [`docs/COBERTURA.md`](docs/COBERTURA.md).
 
