@@ -100,6 +100,8 @@ incorporaron por su aporte directo a la problemática levantada.
 | Redacción asistida del informe psicolaboral con inteligencia artificial | A partir de las notas de entrevista y los niveles por competencia registrados por la profesional, el sistema redacta un borrador que ella revisa y corrige en pantalla antes de subirlo como documento editable a la carpeta del candidato |
 | Vista de Informes con filtro por resultado | Entrega a Jefatura una consulta propia del estado de las evaluaciones cerradas |
 | Persistencia en base de datos PostgreSQL | Alcance del Hito 2 |
+| Catálogo de cargos por familia | El cargo se elige de una lista acotada según la familia, evitando que el mismo puesto quede escrito de formas distintas entre solicitudes |
+| Valoración porcentual de la evaluación | Promedia los niveles asignados por la profesional y muestra el resultado como porcentaje. Es aritmética sobre su propia pauta, no una estimación del modelo de lenguaje: dos consultas al mismo candidato dan siempre el mismo número |
 
 ## 7. Desviaciones respecto del anexo
 
