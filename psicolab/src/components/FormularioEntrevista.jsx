@@ -40,7 +40,7 @@ function FormularioEntrevista({ onConfirmar, onCancelar }) {
 
   return (
     <div className="bloque mb-4">
-      <h2 className="bloque-titulo">Agendar entrevista</h2>
+      <h2 className="bloque-titulo"><i className="bi bi-calendar-plus" aria-hidden="true" />Agendar entrevista</h2>
 
       <div className="row g-3">
         <div className="col-6 col-md-3">

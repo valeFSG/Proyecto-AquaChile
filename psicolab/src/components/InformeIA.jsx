@@ -39,7 +39,7 @@ function InformeIA({ solicitud, onRedactar, onSubir }) {
 
   return (
     <div className="bloque mb-4">
-      <h2 className="bloque-titulo">Informe psicolaboral</h2>
+      <h2 className="bloque-titulo"><i className="bi bi-file-earmark-richtext" aria-hidden="true" />Informe psicolaboral</h2>
 
       {solicitud.informeUrl && (
         <p className="ruta">
