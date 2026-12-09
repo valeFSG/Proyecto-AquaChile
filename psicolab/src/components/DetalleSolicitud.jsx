@@ -32,6 +32,7 @@ function DetalleSolicitud({
   onDescartar,
   onGuardarEvaluacion,
   onGuardarDatos,
+  evaluadores = [],
   puedeEditar = true,
   puedeMover = true,
   puedeEvaluar = true,
@@ -592,6 +593,7 @@ function DetalleSolicitud({
 
       {agendando && (
         <FormularioEntrevista
+          evaluadores={evaluadores}
           onCancelar={() => setAgendando(false)}
           onConfirmar={async (datosEntrevista) => {
             await onAgendar(solicitud.id, datosEntrevista)

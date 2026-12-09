@@ -18,6 +18,7 @@ const renderizar = (props = {}) =>
       onDescartar={vi.fn()}
       onGuardarEvaluacion={vi.fn()}
       onGuardarDatos={vi.fn()}
+      evaluadores={[{ id: 2, nombre: 'Paula Herrera' }, { id: 4, nombre: 'Daniela Fuentes' }]}
       {...props}
     />,
   )
@@ -74,7 +75,7 @@ describe('DetalleSolicitud', () => {
 
     await userEvent.type(screen.getByLabelText('Fecha'), '2026-11-20')
     await userEvent.type(screen.getByLabelText('Hora'), '15:00')
-    await userEvent.type(screen.getByLabelText('Entrevistador'), 'Camila Rojas')
+    await userEvent.selectOptions(screen.getByLabelText('Entrevistador'), 'Paula Herrera')
     await userEvent.click(
       screen.getByRole('button', { name: 'Agendar y crear evento' }),
     )
@@ -83,7 +84,7 @@ describe('DetalleSolicitud', () => {
       fecha: '2026-11-20',
       hora: '15:00',
       duracionMin: 60,
-      entrevistador: 'Camila Rojas',
+      entrevistador: 'Paula Herrera',
     })
   })
 

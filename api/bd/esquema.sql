@@ -63,7 +63,11 @@ INSERT INTO usuario (correo, nombre, rol, clave_hash) VALUES
   ('evaluador@aquachile.demo', 'Paula Herrera', 'Profesional Evaluador',
    '$2b$10$WnPDMLomxavbpTu1vN137uGeEgf2zTDXWk.FIj3Th0Z3oho35OzJe'),
   ('jefatura@aquachile.demo', 'Andrés Muñoz', 'Jefatura',
-   '$2b$10$85zVxDA2ttoaKIlHDelvAe5fk/BdybgLT6e.VxVDqo2UPm60odHLW');
+   '$2b$10$85zVxDA2ttoaKIlHDelvAe5fk/BdybgLT6e.VxVDqo2UPm60odHLW'),
+  ('evaluadora2@aquachile.demo', 'Daniela Fuentes', 'Profesional Evaluador',
+   '$2b$10$WnPDMLomxavbpTu1vN137uGeEgf2zTDXWk.FIj3Th0Z3oho35OzJe'),
+  ('evaluador3@aquachile.demo', 'Rodrigo Valdés', 'Profesional Evaluador',
+   '$2b$10$WnPDMLomxavbpTu1vN137uGeEgf2zTDXWk.FIj3Th0Z3oho35OzJe');
 
 INSERT INTO candidato (id, nombre, correo, telefono, tipo, area_actual, cargo_actual, antiguedad_anios) VALUES
   ('c1', 'María Fernanda Soto', 'maria.soto@correo.cl', '+56 9 8412 7730', 'Externo', NULL, NULL, NULL),
