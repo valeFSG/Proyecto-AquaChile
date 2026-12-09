@@ -195,7 +195,7 @@ function DetalleSolicitud({
   }
 
   return (
-    <div style={{ maxWidth: '52rem' }}>
+    <div>
 
       <button type="button" className="btn-volver" onClick={onCerrar}>
         ← Volver al dashboard

@@ -487,3 +487,6 @@ body {
   .competencia-fila { flex-direction: column; align-items: stretch; gap: .4rem; }
   .competencia-nivel { max-width: none; }
 }
+
+/* Mismo ancho para todas las páginas */
+.pagina { width: 100%; max-width: 72rem; margin: 0 auto; }

@@ -107,7 +107,7 @@ function FormularioSolicitud({ onCrear, onCancelar }) {
   }
 
   return (
-    <form onSubmit={enviar} noValidate style={{ maxWidth: '46rem' }}>
+    <form onSubmit={enviar} noValidate>
 
       <div className="selector-tipo">
         {Object.values(TIPOS).map((opcion) => (
