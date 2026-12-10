@@ -497,3 +497,21 @@ body {
 
 /* Íconos de los títulos de sección */
 .bloque-titulo .bi { color: var(--cian); margin-right: .5rem; }
+
+/* Panel de indicadores */
+.grafico { display: flex; flex-direction: column; gap: .7rem; }
+.grafico-leyenda { display: flex; gap: 1.1rem; flex-wrap: wrap; font-size: .76rem; color: var(--texto-sec); margin-bottom: .2rem; }
+.grafico-leyenda > span { display: inline-flex; align-items: center; gap: .35rem; }
+.grafico-muestra { width: .7rem; height: .7rem; border-radius: 3px; display: inline-block; }
+.grafico-fila { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr; align-items: center; gap: .9rem; padding: .15rem 0; border-radius: 6px; transition: all 0.2s ease-in-out; }
+.grafico-fila:hover { background: var(--panel-alto); }
+.grafico-etiqueta { font-size: .8rem; color: var(--texto-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grafico-fila:hover .grafico-etiqueta { color: var(--texto); }
+.grafico-pista { display: flex; align-items: center; gap: 2px; height: 1.1rem; }
+.grafico-barra { height: 100%; min-width: 4px; transition: all 0.2s ease-in-out; }
+.grafico-barra:nth-last-child(2) { border-radius: 0 4px 4px 0; }
+.grafico-fila:hover .grafico-barra { filter: brightness(1.15); }
+.grafico-valor { font-size: .78rem; font-weight: 600; color: var(--texto); margin-left: .45rem; font-variant-numeric: tabular-nums; }
+.b-principal { background: #0891b2; }
+.b-alerta { background: #d97706; }
+.grafico-leyenda .bi { color: var(--ambar); }

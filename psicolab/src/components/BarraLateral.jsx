@@ -9,6 +9,7 @@ const ENLACES = [
   { to: '/candidatos', texto: 'Candidatos', icono: 'bi-people' },
   { to: '/solicitar', texto: 'Solicitar', icono: 'bi-plus-circle', permiso: ACCIONES.CREAR_SOLICITUD },
   { to: '/informes', texto: 'Informes', icono: 'bi-file-earmark-text' },
+  { to: '/indicadores', texto: 'Indicadores', icono: 'bi-bar-chart', permiso: ACCIONES.VER_INDICADORES },
 ]
 
 function Enlaces({ enlaces }) {

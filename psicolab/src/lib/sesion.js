@@ -9,12 +9,13 @@ export const ACCIONES = {
   EDITAR_DATOS: 'editarDatos',
   MOVER_ETAPA: 'moverEtapa',
   REGISTRAR_EVALUACION: 'registrarEvaluacion',
+  VER_INDICADORES: 'verIndicadores',
 }
 
 const PERMISOS = {
   [ROLES.ANALISTA]: [ACCIONES.CREAR_SOLICITUD, ACCIONES.EDITAR_DATOS, ACCIONES.MOVER_ETAPA],
   [ROLES.EVALUADOR]: [ACCIONES.MOVER_ETAPA, ACCIONES.REGISTRAR_EVALUACION],
-  [ROLES.JEFATURA]: [],
+  [ROLES.JEFATURA]: [ACCIONES.VER_INDICADORES],
 }
 
 // Cuentas ficticias de demostración. Las contraseñas viven solo en la base, como hash.
