@@ -46,7 +46,7 @@ function sumarMinutos(fecha, hora, minutos) {
     + `:${dosDigitos(fin.getUTCMinutes())}:00`
 }
 
-// Crea el evento de la entrevista y devuelve su enlace.
+// Crea el evento de la entrevista con sala de Meet y devuelve ambos enlaces.
 export async function crearEntrevista({ solicitud, fecha, hora, duracionMin, entrevistador }) {
   const nombre = solicitud.candidato?.nombre ?? 'Candidato'
 
@@ -60,7 +60,8 @@ export async function crearEntrevista({ solicitud, fecha, hora, duracionMin, ent
 
   const { data } = await conectar().events.insert({
     calendarId: 'primary',
-    sendUpdates: 'none',
+    sendUpdates: 'all',
+    conferenceDataVersion: 1,
     requestBody: {
       summary: `Entrevista psicolaboral · ${nombre}`,
       description: descripcion,
@@ -69,8 +70,18 @@ export async function crearEntrevista({ solicitud, fecha, hora, duracionMin, ent
       attendees: solicitud.candidato?.correo
         ? [{ email: solicitud.candidato.correo }]
         : [],
+      // Google crea la sala: el identificador solo tiene que ser único por evento.
+      conferenceData: {
+        createRequest: {
+          requestId: `entrevista-${solicitud.id}-${Date.now()}`,
+          conferenceSolutionKey: { type: 'hangoutsMeet' },
+        },
+      },
     },
   })
 
-  return data.htmlLink
+  return {
+    eventoUrl: data.htmlLink,
+    meetUrl: data.hangoutLink ?? null,
+  }
 }
