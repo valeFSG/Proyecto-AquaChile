@@ -6,7 +6,9 @@ function LayoutPrincipal() {
     <div className="layout">
       <BarraLateral />
       <main className="contenido">
-        <Outlet />
+        <div className="pagina">
+          <Outlet />
+        </div>
       </main>
     </div>
   )

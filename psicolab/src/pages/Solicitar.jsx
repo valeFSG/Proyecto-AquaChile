@@ -54,7 +54,7 @@ function Solicitar() {
 
   if (enviada) {
     return (
-      <div style={{ maxWidth: '36rem' }}>
+      <div>
         <h1 className="titulo mb-3">Solicitud enviada</h1>
         <div className="confirmacion">
           <p className="mb-2">

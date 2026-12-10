@@ -270,3 +270,40 @@ describe('Informe en Drive', () => {
     expect(res.status).toBe(403)
   })
 })
+
+describe('Evaluadores y entrevista', () => {
+  const EVALUADORES = [{ id: 2, nombre: 'Paula Herrera' }, { id: 4, nombre: 'Daniela Fuentes' }]
+
+  it('lista a los profesionales evaluadores', async () => {
+    bd.listarEvaluadores.mockResolvedValue(EVALUADORES)
+
+    const res = await request(app).get('/api/evaluadores').set('Authorization', JEFATURA)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual(EVALUADORES)
+  })
+
+  it('rechaza un entrevistador que no es profesional evaluador', async () => {
+    bd.listarEvaluadores.mockResolvedValue(EVALUADORES)
+
+    const res = await request(app).post('/api/solicitudes/1/entrevista')
+      .set('Authorization', ANALISTA)
+      .send({ fecha: '2026-12-15', hora: '10:00', duracionMin: 60, entrevistador: 'Persona Inventada' })
+
+    expect(res.status).toBe(400)
+    expect(bd.agendarEntrevista).not.toHaveBeenCalled()
+  })
+
+  it('agenda la entrevista con un evaluador de la lista', async () => {
+    bd.listarEvaluadores.mockResolvedValue(EVALUADORES)
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1', candidato: { nombre: 'Persona Ficticia' } })
+    bd.agendarEntrevista.mockResolvedValue({ id: '1', entrevistador: 'Daniela Fuentes' })
+
+    const res = await request(app).post('/api/solicitudes/1/entrevista')
+      .set('Authorization', ANALISTA)
+      .send({ fecha: '2026-12-15', hora: '10:00', duracionMin: 60, entrevistador: 'Daniela Fuentes' })
+
+    expect(res.status).toBe(200)
+    expect(bd.agendarEntrevista).toHaveBeenCalledOnce()
+  })
+})

@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import Candidatos from './pages/Candidatos'
 import Solicitar from './pages/Solicitar'
 import Informes from './pages/Informes'
+import Indicadores from './pages/Indicadores'
 import { ACCIONES } from './lib/sesion'
 
 function App() {
@@ -22,6 +23,14 @@ function App() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/candidatos" element={<Candidatos />} />
         <Route path="/informes" element={<Informes />} />
+        <Route
+          path="/indicadores"
+          element={
+            <RutaProtegida permiso={ACCIONES.VER_INDICADORES}>
+              <Indicadores />
+            </RutaProtegida>
+          }
+        />
         <Route
           path="/solicitar"
           element={

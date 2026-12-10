@@ -69,6 +69,10 @@ app.post('/api/login', async (req, res) => {
 // Todo lo que sigue exige una sesión válida.
 app.use('/api', autenticar)
 
+app.get('/api/evaluadores', async (req, res) => {
+  res.json(await bd.listarEvaluadores())
+})
+
 app.get('/api/candidatos', async (req, res) => {
   res.json(await bd.listarCandidatos())
 })
@@ -181,6 +185,12 @@ app.post('/api/solicitudes/:id/entrevista', permitir(ACCIONES.MOVER_ETAPA), asyn
 
   if (!fecha || !hora || !entrevistador) {
     return res.status(400).json({ error: 'Faltan la fecha, la hora o el entrevistador.' })
+  }
+
+  // Solo un profesional evaluador registrado puede hacer la entrevista.
+  const evaluadores = await bd.listarEvaluadores()
+  if (!evaluadores.some((e) => e.nombre === entrevistador)) {
+    return res.status(400).json({ error: 'El entrevistador debe ser un profesional evaluador.' })
   }
 
   const solicitud = await bd.obtenerSolicitud(req.params.id)

@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 const DURACIONES = [30, 45, 60, 90]
 
-function FormularioEntrevista({ onConfirmar, onCancelar }) {
+function FormularioEntrevista({ evaluadores = [], onConfirmar, onCancelar }) {
   const [datos, setDatos] = useState({
     fecha: '',
     hora: '',
@@ -22,15 +22,15 @@ function FormularioEntrevista({ onConfirmar, onCancelar }) {
       setError('Indica la fecha y la hora de la entrevista.')
       return
     }
-    if (!datos.entrevistador.trim()) {
-      setError('Indica quién realizará la entrevista.')
+    if (!datos.entrevistador) {
+      setError('Elige quién realizará la entrevista.')
       return
     }
 
     setError(null)
     setGuardando(true)
     try {
-      await onConfirmar({ ...datos, entrevistador: datos.entrevistador.trim() })
+      await onConfirmar(datos)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -40,7 +40,7 @@ function FormularioEntrevista({ onConfirmar, onCancelar }) {
 
   return (
     <div className="bloque mb-4">
-      <h2 className="bloque-titulo">Agendar entrevista</h2>
+      <h2 className="bloque-titulo"><i className="bi bi-calendar-plus" aria-hidden="true" />Agendar entrevista</h2>
 
       <div className="row g-3">
         <div className="col-6 col-md-3">
@@ -86,15 +86,18 @@ function FormularioEntrevista({ onConfirmar, onCancelar }) {
           <label className="campo-label" htmlFor="entrevistador">
             Entrevistador
           </label>
-          <input
+          <select
             id="entrevistador"
             name="entrevistador"
-            type="text"
             className="campo-input"
             value={datos.entrevistador}
             onChange={cambiar}
-            placeholder="Nombre de quien evalúa"
-          />
+          >
+            <option value="">Elige un evaluador</option>
+            {evaluadores.map((evaluador) => (
+              <option key={evaluador.id} value={evaluador.nombre}>{evaluador.nombre}</option>
+            ))}
+          </select>
         </div>
       </div>
 

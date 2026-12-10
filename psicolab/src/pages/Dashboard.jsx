@@ -8,6 +8,7 @@ import {
   subirInforme,
 } from '../services/solicitudes'
 import { actualizarCandidato } from '../services/candidatos'
+import { obtenerEvaluadores } from '../services/evaluadores'
 import MetricaResumen from '../components/MetricaResumen'
 import ColumnaKanban from '../components/ColumnaKanban'
 import DetalleSolicitud from '../components/DetalleSolicitud'
@@ -44,12 +45,16 @@ function Dashboard() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
   const [seleccionada, setSeleccionada] = useState(null)
+  const [evaluadores, setEvaluadores] = useState([])
 
   useEffect(() => {
     obtenerSolicitudes()
       .then(setSolicitudes)
       .catch((err) => setError(err.message))
       .finally(() => setCargando(false))
+
+    // Si la lista falla, el resto del tablero sigue funcionando.
+    obtenerEvaluadores().then(setEvaluadores).catch(() => setEvaluadores([]))
   }, [])
 
   const activas = solicitudes.filter((s) => !s.descartada)
@@ -126,6 +131,7 @@ function Dashboard() {
         onDescartar={descartar}
         onGuardarEvaluacion={guardarEvaluacion}
         onGuardarDatos={guardarDatos}
+        evaluadores={evaluadores}
         puedeEditar={puede(ACCIONES.EDITAR_DATOS)}
         puedeMover={puede(ACCIONES.MOVER_ETAPA)}
         puedeEvaluar={puede(ACCIONES.REGISTRAR_EVALUACION)}

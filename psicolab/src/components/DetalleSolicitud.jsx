@@ -32,6 +32,7 @@ function DetalleSolicitud({
   onDescartar,
   onGuardarEvaluacion,
   onGuardarDatos,
+  evaluadores = [],
   puedeEditar = true,
   puedeMover = true,
   puedeEvaluar = true,
@@ -195,7 +196,7 @@ function DetalleSolicitud({
   }
 
   return (
-    <div style={{ maxWidth: '52rem' }}>
+    <div>
 
       <button type="button" className="btn-volver" onClick={onCerrar}>
         ← Volver al dashboard
@@ -215,7 +216,7 @@ function DetalleSolicitud({
 
       {editando ? (
         <div className="bloque mb-3">
-          <h2 className="bloque-titulo">Editar datos</h2>
+          <h2 className="bloque-titulo"><i className="bi bi-pencil-square" aria-hidden="true" />Editar datos</h2>
 
           <div className="row g-3">
             <div className="col-12 col-md-7">
@@ -330,7 +331,7 @@ function DetalleSolicitud({
         <>
           <div className="bloque mb-3">
             <div className="d-flex justify-content-between align-items-start mb-3">
-              <h2 className="bloque-titulo mb-0">Datos del candidato</h2>
+              <h2 className="bloque-titulo mb-0"><i className="bi bi-person-vcard" aria-hidden="true" />Datos del candidato</h2>
               {puedeEditar && (
                 <button type="button" className="btn-restaurar" onClick={abrirEdicion}>
                   Editar
@@ -368,7 +369,7 @@ function DetalleSolicitud({
           </div>
 
           <div className="bloque mb-3">
-            <h2 className="bloque-titulo">Datos de la solicitud</h2>
+            <h2 className="bloque-titulo"><i className="bi bi-briefcase" aria-hidden="true" />Datos de la solicitud</h2>
             <div className="row g-3">
               <div className="col-6 col-md-4">
                 <div className="dato-label">Solicitó</div>
@@ -389,7 +390,7 @@ function DetalleSolicitud({
 
       {valoracion && (
         <div className="bloque mb-4">
-          <h2 className="bloque-titulo">Resultado de la evaluación</h2>
+          <h2 className="bloque-titulo"><i className="bi bi-clipboard-data" aria-hidden="true" />Resultado de la evaluación</h2>
 
           <div className="d-flex align-items-baseline gap-3 mb-3">
             <span className="valoracion-cifra">{valoracion.porcentaje}%</span>
@@ -408,7 +409,7 @@ function DetalleSolicitud({
       )}
             {puedeEvaluar && (
         <div className="bloque mb-3">
-          <h2 className="bloque-titulo">Evaluación psicolaboral</h2>
+          <h2 className="bloque-titulo"><i className="bi bi-clipboard-check" aria-hidden="true" />Evaluación psicolaboral</h2>
 
           <fieldset className="row g-3">
             <div className="col-12 col-md-4">
@@ -530,7 +531,7 @@ function DetalleSolicitud({
         />
       )}
       <div className="bloque mb-4">
-        <h2 className="bloque-titulo">Carpeta en Drive</h2>
+        <h2 className="bloque-titulo"><i className="bi bi-folder2-open" aria-hidden="true" />Carpeta en Drive</h2>
 
         {solicitud.carpetaUrl ? (
           <p className="ruta">
@@ -562,7 +563,7 @@ function DetalleSolicitud({
 
       {solicitud.fechaEntrevista && (
         <div className="bloque mb-4">
-          <h2 className="bloque-titulo">Entrevista</h2>
+          <h2 className="bloque-titulo"><i className="bi bi-calendar-event" aria-hidden="true" />Entrevista</h2>
 
           <div className="row g-3">
             <div className="col-6 col-md-4">
@@ -592,6 +593,7 @@ function DetalleSolicitud({
 
       {agendando && (
         <FormularioEntrevista
+          evaluadores={evaluadores}
           onCancelar={() => setAgendando(false)}
           onConfirmar={async (datosEntrevista) => {
             await onAgendar(solicitud.id, datosEntrevista)

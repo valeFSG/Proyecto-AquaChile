@@ -5,10 +5,11 @@ import logo from '../assets/logo-aquachile-blanco.png'
 import isotipo from '../assets/isotipo-blanco.png'
 
 const ENLACES = [
-  { to: '/', texto: 'Dashboard', exacto: true },
-  { to: '/candidatos', texto: 'Candidatos' },
-  { to: '/solicitar', texto: 'Solicitar', permiso: ACCIONES.CREAR_SOLICITUD },
-  { to: '/informes', texto: 'Informes' },
+  { to: '/', texto: 'Dashboard', icono: 'bi-kanban', exacto: true },
+  { to: '/candidatos', texto: 'Candidatos', icono: 'bi-people' },
+  { to: '/solicitar', texto: 'Solicitar', icono: 'bi-plus-circle', permiso: ACCIONES.CREAR_SOLICITUD },
+  { to: '/informes', texto: 'Informes', icono: 'bi-file-earmark-text' },
+  { to: '/indicadores', texto: 'Indicadores', icono: 'bi-bar-chart', permiso: ACCIONES.VER_INDICADORES },
 ]
 
 function Enlaces({ enlaces }) {
@@ -19,7 +20,7 @@ function Enlaces({ enlaces }) {
       end={enlace.exacto}
       className={({ isActive }) => (isActive ? 'activo' : '')}
     >
-      <span className="punto" />
+      <i className={`bi ${enlace.icono} menu-icono`} aria-hidden="true" />
       {enlace.texto}
     </NavLink>
   ))

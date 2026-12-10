@@ -213,3 +213,10 @@ export async function guardarInformeUrl(id, url) {
   )
   return rows[0] ? obtenerSolicitud(id) : null
 }
+
+export async function listarEvaluadores() {
+  const { rows } = await pool.query(
+    "SELECT id, nombre FROM usuario WHERE rol = 'Profesional Evaluador' ORDER BY nombre",
+  )
+  return rows
+}
