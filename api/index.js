@@ -198,19 +198,22 @@ app.post('/api/solicitudes/:id/entrevista', permitir(ACCIONES.MOVER_ETAPA), asyn
     return res.status(404).json({ error: 'Solicitud no encontrada.' })
   }
 
-  // El evento es un apoyo: si el calendario falla, la entrevista igual
-  // queda agendada en el sistema.
+   // El evento es un apoyo: si el calendario falla, la entrevista igual
+   // queda agendada en el sistema.
   let eventoUrl = null
+  let meetUrl = null
 
   if (calendarioActivo()) {
     try {
-      eventoUrl = await crearEntrevista({
+      const evento = await crearEntrevista({
         solicitud,
         fecha,
         hora,
         duracionMin: Number(duracionMin) || 60,
         entrevistador,
       })
+      eventoUrl = evento.eventoUrl
+      meetUrl = evento.meetUrl
     } catch (error) {
       console.error('No se pudo crear el evento:', error.message)
     }
@@ -220,6 +223,7 @@ app.post('/api/solicitudes/:id/entrevista', permitir(ACCIONES.MOVER_ETAPA), asyn
     fechaEntrevista: `${fecha}T${hora}:00`,
     entrevistador,
     eventoUrl,
+    meetUrl,
   }))
 })
 

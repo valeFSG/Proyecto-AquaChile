@@ -576,20 +576,35 @@ function DetalleSolicitud({
             </div>
           </div>
 
-          {solicitud.eventoUrl && (
+          {solicitud.meetUrl && (
             <p className="ruta mt-3 mb-0">
+              <a
+                className="enlace-carpeta"
+                href={solicitud.meetUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <i className="bi bi-camera-video" aria-hidden="true" />
+                {' '}Entrar a la videollamada
+              </a>
+            </p>
+          )}
+
+          {solicitud.eventoUrl && (
+            <p className="ruta mt-2 mb-0">
               <a
                 className="enlace-carpeta"
                 href={solicitud.eventoUrl}
                 target="_blank"
                 rel="noreferrer"
               >
-                Abrir el evento en Google Calendar
+                <i className="bi bi-calendar-event" aria-hidden="true" />
+                {' '}Abrir el evento en Google Calendar
               </a>
             </p>
           )}
-        </div>
-      )}
+          </div>
+          )}
 
       {agendando && (
         <FormularioEntrevista

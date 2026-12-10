@@ -47,6 +47,7 @@ function aSolicitud(fila) {
     solicitud.fechaEntrevista = fila.fecha_entrevista
     solicitud.entrevistador = fila.entrevistador
     solicitud.eventoUrl = fila.evento_url
+    solicitud.meetUrl = fila.meet_url
   }
   if (fila.categoria || fila.fecha_evaluacion || fila.observaciones) {
     solicitud.categoria = fila.categoria
@@ -186,10 +187,11 @@ export async function agendarEntrevista(id, datos) {
         SET fecha_entrevista = $2,
             entrevistador    = $3,
             evento_url       = $4,
+            meet_url         = $5,
             etapa            = 'Entrevista agendada'
       WHERE id = $1
       RETURNING id`,
-    [id, datos.fechaEntrevista, datos.entrevistador, datos.eventoUrl],
+    [id, datos.fechaEntrevista, datos.entrevistador, datos.eventoUrl, datos.meetUrl],
   )
 
   return rows[0] ? obtenerSolicitud(id) : null
