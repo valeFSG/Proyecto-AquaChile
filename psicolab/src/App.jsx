@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import LayoutPrincipal from './layouts/LayoutPrincipal'
+import LayoutPublico from './layouts/LayoutPublico'
 import RutaProtegida from './components/RutaProtegida'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -7,12 +8,16 @@ import Candidatos from './pages/Candidatos'
 import Solicitar from './pages/Solicitar'
 import Informes from './pages/Informes'
 import Indicadores from './pages/Indicadores'
+import Ofertas from './pages/Ofertas'
 import { ACCIONES } from './lib/sesion'
 
 function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route element={<LayoutPublico />}>
+        <Route path="/ofertas" element={<Ofertas />} />
+      </Route>
       <Route
         element={
           <RutaProtegida>
