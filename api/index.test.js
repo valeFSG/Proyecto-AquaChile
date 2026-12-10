@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import request from 'supertest'
 import bcrypt from 'bcryptjs'
 import * as bd from './bd/repositorio.js'
+import * as ofertas from './bd/repositorio-ofertas.js'
 import * as drive from './servicios/google_drive.js'
 import { firmarToken } from './seguridad.js'
 import { ROLES } from './permisos.js'
@@ -9,6 +10,7 @@ import app from './index.js'
 
 // Nada sale a internet ni a Neon: la base y los servicios externos van simulados.
 vi.mock('./bd/repositorio.js')
+vi.mock('./bd/repositorio-ofertas.js')
 vi.mock('./servicios/google_drive.js', () => ({
   driveActivo: vi.fn(() => false),
   carpetaDeCandidato: vi.fn(),
@@ -20,6 +22,7 @@ vi.mock('./servicios/google_drive.js', () => ({
 }))
 vi.mock('./servicios/resend.js', () => ({
   correoActivo: () => false, avisarCandidato: vi.fn(), avisarReclutamiento: vi.fn(),
+  avisarPostulante: vi.fn(), avisarPostulacionNueva: vi.fn(),
 }))
 vi.mock('./servicios/google_calendar.js', () => ({
   calendarioActivo: () => false, crearEntrevista: vi.fn(),
@@ -305,5 +308,159 @@ describe('Evaluadores y entrevista', () => {
 
     expect(res.status).toBe(200)
     expect(bd.agendarEntrevista).toHaveBeenCalledOnce()
+  })
+})
+
+
+const OFERTA = {
+  id: 'o1', codigo: 'AQ-2026-0001', cargo: 'Operario de Proceso',
+  familiaCargo: 'Operaciones', ubicacion: 'Puerto Montt',
+  modalidad: 'Sistema de turnos', estado: 'Publicada',
+}
+
+describe('Portal público de ofertas', () => {
+  it('lista las ofertas publicadas sin pedir token', async () => {
+    ofertas.listarOfertasPublicas.mockResolvedValue([OFERTA])
+
+    const res = await request(app).get('/api/publico/ofertas')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toHaveLength(1)
+  })
+
+  it('pasa los filtros de búsqueda al repositorio', async () => {
+    ofertas.listarOfertasPublicas.mockResolvedValue([])
+
+    await request(app).get('/api/publico/ofertas?q=operario&familia=Operaciones')
+
+    expect(ofertas.listarOfertasPublicas).toHaveBeenCalledWith(
+      expect.objectContaining({ q: 'operario', familia: 'Operaciones' }),
+    )
+  })
+
+  it('no muestra una oferta que no está publicada', async () => {
+    ofertas.obtenerOfertaPublica.mockResolvedValue(null)
+
+    expect((await request(app).get('/api/publico/ofertas/o9')).status).toBe(404)
+  })
+
+  it('exige el nombre y el correo para postular', async () => {
+    const res = await request(app).post('/api/publico/ofertas/o1/postulaciones')
+      .field('nombre', 'Ana Ficticia')
+
+    expect(res.status).toBe(400)
+  })
+
+  it('registra la postulación y devuelve el código de seguimiento', async () => {
+    ofertas.obtenerOfertaPublica.mockResolvedValue(OFERTA)
+    ofertas.crearPostulacion.mockResolvedValue({ id: 'p1', codigo: 'PA-2026-0001' })
+
+    const res = await request(app).post('/api/publico/ofertas/o1/postulaciones')
+      .field('nombre', 'Ana Ficticia').field('correo', 'ana@correo.cl')
+
+    expect(res.status).toBe(201)
+    expect(res.body.codigo).toBe('PA-2026-0001')
+  })
+
+  it('rechaza una segunda postulación a la misma oferta', async () => {
+    ofertas.obtenerOfertaPublica.mockResolvedValue(OFERTA)
+    ofertas.crearPostulacion.mockRejectedValue(
+      Object.assign(new Error('duplicada'), { code: '23505' }),
+    )
+
+    const res = await request(app).post('/api/publico/ofertas/o1/postulaciones')
+      .field('nombre', 'Ana Ficticia').field('correo', 'ana@correo.cl')
+
+    expect(res.status).toBe(409)
+  })
+
+  it('la consulta pública no expone el CV ni la carpeta', async () => {
+    ofertas.postulacionPorCodigo.mockResolvedValue({
+      codigo: 'PA-2026-0001', cargo: 'Operario de Proceso', estado: 'Recibida', fecha: '2026-12-10',
+    })
+
+    const res = await request(app).get('/api/publico/postulaciones/PA-2026-0001')
+
+    expect(res.status).toBe(200)
+    expect(res.body.carpetaUrl).toBeUndefined()
+    expect(res.body.nombreCv).toBeUndefined()
+  })
+})
+
+describe('Gestión de ofertas', () => {
+  it('exige sesión para ver las ofertas internas', async () => {
+    expect((await request(app).get('/api/ofertas')).status).toBe(401)
+  })
+
+  it('Jefatura no puede crear ofertas', async () => {
+    const res = await request(app).post('/api/ofertas').set('Authorization', JEFATURA)
+      .send({ cargo: 'X', familiaCargo: 'Operaciones', ubicacion: 'Puerto Montt', modalidad: 'Remota' })
+
+    expect(res.status).toBe(403)
+  })
+
+  it('rechaza una modalidad que no existe', async () => {
+    const res = await request(app).post('/api/ofertas').set('Authorization', ANALISTA)
+      .send({ cargo: 'X', familiaCargo: 'Operaciones', ubicacion: 'Puerto Montt', modalidad: 'Teletrabajo' })
+
+    expect(res.status).toBe(400)
+  })
+
+  it('crea la oferta en borrador a nombre de quien la crea', async () => {
+    ofertas.crearOferta.mockResolvedValue({ ...OFERTA, estado: 'Borrador' })
+
+    const res = await request(app).post('/api/ofertas').set('Authorization', ANALISTA)
+      .send({ cargo: 'Operario de Proceso', familiaCargo: 'Operaciones',
+        ubicacion: 'Puerto Montt', modalidad: 'Sistema de turnos' })
+
+    expect(res.status).toBe(201)
+    expect(ofertas.crearOferta).toHaveBeenCalledWith(
+      expect.objectContaining({ creadaPor: 'Prueba' }),
+    )
+  })
+
+  it('publica una oferta que está en borrador', async () => {
+    ofertas.obtenerOferta.mockResolvedValue({ ...OFERTA, estado: 'Borrador' })
+    ofertas.cambiarEstadoOferta.mockResolvedValue({ ...OFERTA, estado: 'Publicada' })
+
+    const res = await request(app).patch('/api/ofertas/o1/estado')
+      .set('Authorization', ANALISTA).send({ estado: 'Publicada' })
+
+    expect(res.status).toBe(200)
+    expect(res.body.estado).toBe('Publicada')
+  })
+
+  it('no deja reabrir una oferta cerrada', async () => {
+    ofertas.obtenerOferta.mockResolvedValue({ ...OFERTA, estado: 'Cerrada' })
+
+    const res = await request(app).patch('/api/ofertas/o1/estado')
+      .set('Authorization', ANALISTA).send({ estado: 'Publicada' })
+
+    expect(res.status).toBe(409)
+  })
+
+  it('no deja editar una oferta cerrada', async () => {
+    ofertas.obtenerOferta.mockResolvedValue({ ...OFERTA, estado: 'Cerrada' })
+
+    const res = await request(app).patch('/api/ofertas/o1')
+      .set('Authorization', ANALISTA).send({ vacantes: 5 })
+
+    expect(res.status).toBe(409)
+  })
+
+  it('solo elimina ofertas en borrador', async () => {
+    ofertas.obtenerOferta.mockResolvedValue(OFERTA)
+
+    const res = await request(app).delete('/api/ofertas/o1').set('Authorization', ANALISTA)
+
+    expect(res.status).toBe(409)
+    expect(ofertas.eliminarOferta).not.toHaveBeenCalled()
+  })
+
+  it('rechaza un estado de postulación que no existe', async () => {
+    const res = await request(app).patch('/api/postulaciones/p1')
+      .set('Authorization', ANALISTA).send({ estado: 'Contratado' })
+
+    expect(res.status).toBe(400)
   })
 })

@@ -7,7 +7,9 @@ import {
 } from './servicios/google_drive.js'
 import { PLANTILLAS } from './plantillas.js'
 import { limpiarCompetencias, validarCompetencias } from './competencias.js'
-import { avisarCandidato, avisarReclutamiento, correoActivo } from './servicios/resend.js'
+import {
+  avisarCandidato, avisarPostulacionNueva, avisarPostulante, avisarReclutamiento, correoActivo,
+} from './servicios/resend.js'
 import { calendarioActivo, crearEntrevista } from './servicios/google_calendar.js'
 import { llmActivo } from './servicios/llm.js'
 import { redactarInforme } from './informe.js'
@@ -17,6 +19,7 @@ import {
   autenticar, firmarToken, permitir, permitirCambios, secretoTemporal, verificarClave,
 } from './seguridad.js'
 import * as bd from './bd/repositorio.js'
+import * as ofertas from './bd/repositorio-ofertas.js'
 
 const app = express()
 
@@ -31,6 +34,16 @@ const ETAPAS = [
   'Entrevista con jefe de área',
   'Contratación',
 ]
+const MODALIDADES = ['Presencial', 'Híbrida', 'Remota', 'Sistema de turnos']
+const ESTADOS_OFERTA = ['Borrador', 'Publicada', 'Cerrada']
+const ESTADOS_POSTULACION = ['Recibida', 'En revisión', 'Derivada a evaluación', 'Descartada']
+
+// Desde Cerrada no se sale.
+const TRANSICIONES = {
+  Borrador: ['Publicada', 'Cerrada'],
+  Publicada: ['Borrador', 'Cerrada'],
+  Cerrada: [],
+}
 
 const CATEGORIAS = ['Recomendado', 'Recomendado con observaciones', 'No recomendado']
 
@@ -66,11 +79,188 @@ app.post('/api/login', async (req, res) => {
   })
 })
 
+// --- Portal público de ofertas -------------------------------------------
+// Va ANTES del middleware de autenticación: Express evalúa en orden de
+// declaración, así que estas rutas quedan fuera del token aunque cuelguen
+// del mismo prefijo /api.
+
+app.get('/api/publico/ofertas', async (req, res) => {
+  const { q, familia, ubicacion, modalidad } = req.query
+  res.json(await ofertas.listarOfertasPublicas({ q, familia, ubicacion, modalidad }))
+})
+
+app.get('/api/publico/ofertas/:id', async (req, res) => {
+  const oferta = await ofertas.obtenerOfertaPublica(req.params.id)
+  if (!oferta) return res.status(404).json({ error: 'Oferta no encontrada.' })
+  res.json(oferta)
+})
+
+app.post('/api/publico/ofertas/:id/postulaciones', subida.single('cv'), async (req, res) => {
+  const { nombre, correo, telefono } = req.body
+
+  if (!nombre || !correo) {
+    return res.status(400).json({ error: 'Faltan el nombre o el correo.' })
+  }
+
+  const oferta = await ofertas.obtenerOfertaPublica(req.params.id)
+  if (!oferta) return res.status(404).json({ error: 'Oferta no encontrada.' })
+
+  let postulacion
+
+  try {
+    postulacion = await ofertas.crearPostulacion({
+      ofertaId: oferta.id,
+      nombre,
+      correo,
+      telefono,
+      nombreCv: req.file?.originalname ?? '',
+    })
+  } catch (error) {
+    // 23505 es la violación del UNIQUE (oferta_id, correo) de la base.
+    if (error.code === '23505') {
+      return res.status(409).json({ error: 'Ya registramos una postulación tuya a esta oferta.' })
+    }
+    throw error
+  }
+
+  // La carpeta privada es un apoyo: si Drive falla, la postulación queda igual.
+  if (driveActivo() && req.file) {
+    try {
+      const carpetaId = await carpetaDeCandidato(`${postulacion.codigo} - ${nombre}`)
+      await subirArchivo({
+        carpetaId,
+        nombre: req.file.originalname,
+        tipo: req.file.mimetype,
+        contenido: req.file.buffer,
+      })
+      postulacion = await ofertas.guardarCarpetaPostulacion(
+        postulacion.id, carpetaId, enlaceCarpeta(carpetaId),
+      )
+    } catch (error) {
+      console.error('Drive no respondió:', error.message)
+    }
+  }
+
+  if (correoActivo()) {
+    try {
+      await avisarPostulante(postulacion, oferta)
+      await avisarPostulacionNueva(postulacion, oferta)
+    } catch (error) {
+      console.error('No se pudieron enviar los correos:', error.message)
+    }
+  }
+
+  res.status(201).json({
+    codigo: postulacion.codigo,
+    oferta: oferta.cargo,
+    mensaje: 'Recibimos tu postulación. Guarda este código para consultar su estado.',
+  })
+})
+
+// Devuelve el estado, nunca el CV ni el enlace de la carpeta.
+app.get('/api/publico/postulaciones/:codigo', async (req, res) => {
+  const postulacion = await ofertas.postulacionPorCodigo(req.params.codigo)
+  if (!postulacion) return res.status(404).json({ error: 'Postulación no encontrada.' })
+  res.json(postulacion)
+})
+
 // Todo lo que sigue exige una sesión válida.
 app.use('/api', autenticar)
 
 app.get('/api/evaluadores', async (req, res) => {
   res.json(await bd.listarEvaluadores())
+})
+
+// --- Ofertas, gestión interna --------------------------------------------
+
+app.get('/api/ofertas', async (req, res) => {
+  res.json(await ofertas.listarOfertas(req.query.estado))
+})
+
+app.get('/api/ofertas/:id', async (req, res) => {
+  const oferta = await ofertas.obtenerOferta(req.params.id)
+  if (!oferta) return res.status(404).json({ error: 'Oferta no encontrada.' })
+  res.json(oferta)
+})
+
+app.post('/api/ofertas', permitir(ACCIONES.GESTIONAR_OFERTAS), async (req, res) => {
+  const { cargo, familiaCargo, ubicacion, modalidad } = req.body
+
+  if (!cargo || !familiaCargo || !ubicacion || !modalidad) {
+    return res.status(400).json({
+      error: 'Faltan el cargo, la familia, la ubicación o la modalidad.',
+    })
+  }
+
+  if (!MODALIDADES.includes(modalidad)) {
+    return res.status(400).json({ error: 'La modalidad indicada no existe.' })
+  }
+
+  res.status(201).json(
+    await ofertas.crearOferta({ ...req.body, creadaPor: req.usuario.nombre }),
+  )
+})
+
+app.patch('/api/ofertas/:id', permitir(ACCIONES.GESTIONAR_OFERTAS), async (req, res) => {
+  const oferta = await ofertas.obtenerOferta(req.params.id)
+  if (!oferta) return res.status(404).json({ error: 'Oferta no encontrada.' })
+
+  if (oferta.estado === 'Cerrada') {
+    return res.status(409).json({ error: 'Una oferta cerrada ya no se edita.' })
+  }
+
+  if (req.body.modalidad && !MODALIDADES.includes(req.body.modalidad)) {
+    return res.status(400).json({ error: 'La modalidad indicada no existe.' })
+  }
+
+  res.json(await ofertas.actualizarOferta(req.params.id, req.body))
+})
+
+// Publicar, despublicar y cerrar. Desde Cerrada no se sale.
+app.patch('/api/ofertas/:id/estado', permitir(ACCIONES.GESTIONAR_OFERTAS), async (req, res) => {
+  const { estado } = req.body
+
+  if (!ESTADOS_OFERTA.includes(estado)) {
+    return res.status(400).json({ error: 'El estado indicado no existe.' })
+  }
+
+  const oferta = await ofertas.obtenerOferta(req.params.id)
+  if (!oferta) return res.status(404).json({ error: 'Oferta no encontrada.' })
+
+  if (!TRANSICIONES[oferta.estado].includes(estado)) {
+    return res.status(409).json({
+      error: `Una oferta en ${oferta.estado} no puede pasar a ${estado}.`,
+    })
+  }
+
+  res.json(await ofertas.cambiarEstadoOferta(req.params.id, estado))
+})
+
+app.delete('/api/ofertas/:id', permitir(ACCIONES.GESTIONAR_OFERTAS), async (req, res) => {
+  const oferta = await ofertas.obtenerOferta(req.params.id)
+  if (!oferta) return res.status(404).json({ error: 'Oferta no encontrada.' })
+
+  if (oferta.estado !== 'Borrador') {
+    return res.status(409).json({ error: 'Solo se eliminan las ofertas en borrador.' })
+  }
+
+  await ofertas.eliminarOferta(req.params.id)
+  res.status(204).end()
+})
+
+app.get('/api/ofertas/:id/postulaciones', async (req, res) => {
+  res.json(await ofertas.listarPostulaciones(req.params.id))
+})
+
+app.patch('/api/postulaciones/:id', permitir(ACCIONES.GESTIONAR_OFERTAS), async (req, res) => {
+  if (req.body.estado && !ESTADOS_POSTULACION.includes(req.body.estado)) {
+    return res.status(400).json({ error: 'El estado indicado no existe.' })
+  }
+
+  const actualizada = await ofertas.actualizarPostulacion(req.params.id, req.body)
+  if (!actualizada) return res.status(404).json({ error: 'Postulación no encontrada.' })
+
+  res.json(actualizada)
 })
 
 app.get('/api/candidatos', async (req, res) => {
