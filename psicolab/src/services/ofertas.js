@@ -3,7 +3,7 @@ import * as prueba from './ofertasPrueba'
 
 // Mientras la API de ofertas no esté en main, el portal usa datos de prueba.
 // Cuando Vale la suba, se cambia a false y las vistas siguen iguales.
-export const USAR_DATOS_PRUEBA = true
+export const USAR_DATOS_PRUEBA = false
 
 const api = {
   obtenerOfertas(filtros = {}) {

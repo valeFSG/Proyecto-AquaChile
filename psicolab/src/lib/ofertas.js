@@ -18,9 +18,13 @@ export function formatearRenta(renta) {
   return renta == null ? 'A convenir' : `$${renta.toLocaleString('es-CL')} bruto`
 }
 
-// Las fechas llegan como 'AAAA-MM-DD'; se leen como fecha local para no correr un día.
+const FORMATO_FECHA = { day: 'numeric', month: 'short', year: 'numeric' }
+
+// Una fecha sola ('AAAA-MM-DD') se arma en hora local para no correr un día.
+// Una fecha con hora (la de la postulación) ya viene en UTC y se convierte directo.
 export function formatearFecha(fecha) {
   if (!fecha) return '—'
-  const [anio, mes, dia] = fecha.slice(0, 10).split('-').map(Number)
-  return new Date(anio, mes - 1, dia).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
+  if (fecha.includes('T')) return new Date(fecha).toLocaleDateString('es-CL', FORMATO_FECHA)
+  const [anio, mes, dia] = fecha.split('-').map(Number)
+  return new Date(anio, mes - 1, dia).toLocaleDateString('es-CL', FORMATO_FECHA)
 }
