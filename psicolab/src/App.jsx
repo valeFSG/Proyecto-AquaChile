@@ -11,6 +11,7 @@ import Indicadores from './pages/Indicadores'
 import Ofertas from './pages/Ofertas'
 import DetalleOferta from './pages/DetalleOferta'
 import ConsultaPostulacion from './pages/ConsultaPostulacion'
+import GestionOfertas from './pages/GestionOfertas'
 import { ACCIONES } from './lib/sesion'
 
 function App() {
@@ -37,6 +38,14 @@ function App() {
           element={
             <RutaProtegida permiso={ACCIONES.VER_INDICADORES}>
               <Indicadores />
+            </RutaProtegida>
+          }
+        />
+        <Route
+          path="/gestion-ofertas"
+          element={
+            <RutaProtegida permiso={ACCIONES.GESTIONAR_OFERTAS}>
+              <GestionOfertas />
             </RutaProtegida>
           }
         />

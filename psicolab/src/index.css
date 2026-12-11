@@ -593,3 +593,14 @@ a.btn-volver { text-decoration: none; display: inline-flex; align-items: center;
   .publico-contenido { padding: 1.25rem 1rem 2rem; }
   .filtros-ofertas { grid-template-columns: 1fr; }
 }
+
+/* Gestión interna de ofertas */
+.lista-ofertas { display: flex; flex-direction: column; gap: .6rem; }
+.oferta-item { display: flex; flex-direction: column; gap: .3rem; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--linea); border-left: 3px solid transparent; border-radius: 12px; padding: .85rem 1rem; color: var(--texto); font: inherit; cursor: pointer; transition: all 0.2s ease-in-out; }
+.oferta-item:hover { border-color: rgba(34,211,238,.45); transform: translateX(2px); }
+.oferta-item.activa { border-color: var(--cian); border-left-color: var(--cian); background: rgba(34,211,238,.06); }
+.oferta-item-cargo { font-weight: 600; font-size: .95rem; }
+.oferta-item-datos { font-size: .76rem; color: var(--texto-sec); }
+.postulacion-fila { padding: .9rem 0; border-top: 1px solid var(--linea); }
+.postulacion-fila:first-of-type { border-top: none; padding-top: 0; }
+.aviso-ok { background: rgba(45,212,191,.1); border: 1px solid rgba(45,212,191,.3); border-radius: 10px; padding: .75rem 1rem; color: var(--esmeralda); font-size: .88rem; }
