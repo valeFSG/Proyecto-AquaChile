@@ -4,6 +4,10 @@ import bcrypt from 'bcryptjs'
 import * as bd from './bd/repositorio.js'
 import * as ofertas from './bd/repositorio-ofertas.js'
 import * as drive from './servicios/google_drive.js'
+import * as correo from './servicios/resend.js'
+import * as calendario from './servicios/google_calendar.js'
+import * as llm from './servicios/llm.js'
+import { redactarInforme } from './informe.js'
 import { firmarToken } from './seguridad.js'
 import { ROLES } from './permisos.js'
 import app from './index.js'
@@ -21,13 +25,13 @@ vi.mock('./servicios/google_drive.js', () => ({
   subirDocumento: vi.fn(),
 }))
 vi.mock('./servicios/resend.js', () => ({
-  correoActivo: () => false, avisarCandidato: vi.fn(), avisarReclutamiento: vi.fn(),
+  correoActivo: vi.fn(() => false), avisarCandidato: vi.fn(), avisarReclutamiento: vi.fn(),
   avisarPostulante: vi.fn(), avisarPostulacionNueva: vi.fn(),
 }))
 vi.mock('./servicios/google_calendar.js', () => ({
-  calendarioActivo: () => false, crearEntrevista: vi.fn(),
+  calendarioActivo: vi.fn(() => false), crearEntrevista: vi.fn(),
 }))
-vi.mock('./servicios/llm.js', () => ({ llmActivo: () => false }))
+vi.mock('./servicios/llm.js', () => ({ llmActivo: vi.fn(() => false) }))
 vi.mock('./informe.js', () => ({ redactarInforme: vi.fn() }))
 
 const token = (rol) => `Bearer ${firmarToken({ id: 1, nombre: 'Prueba', correo: 'prueba@aquachile.demo', rol })}`
@@ -52,9 +56,15 @@ const COMPETENCIAS_OPERACIONES = [
   { competencia: 'Adaptación al cambio', nivel: 'Destacado' },
 ]
 
+// Por defecto las integraciones externas están apagadas: cada prueba que
+// necesite una la enciende a propósito.
 beforeEach(() => {
   vi.clearAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
+  drive.driveActivo.mockReturnValue(false)
+  correo.correoActivo.mockReturnValue(false)
+  calendario.calendarioActivo.mockReturnValue(false)
+  llm.llmActivo.mockReturnValue(false)
 })
 
 describe('Login y token', () => {
@@ -462,5 +472,493 @@ describe('Gestión de ofertas', () => {
       .set('Authorization', ANALISTA).send({ estado: 'Contratado' })
 
     expect(res.status).toBe(400)
+  })
+})
+describe('Login, casos que faltaban', () => {
+  it('exige el correo y la contraseña', async () => {
+    const res = await request(app).post('/api/login').send({ correo: 'a@b.cl' })
+
+    expect(res.status).toBe(400)
+    expect(bd.usuarioPorCorreo).not.toHaveBeenCalled()
+  })
+})
+
+describe('Portal público, camino completo', () => {
+  it('muestra el detalle de una oferta publicada', async () => {
+    ofertas.obtenerOfertaPublica.mockResolvedValue(OFERTA)
+
+    const res = await request(app).get('/api/publico/ofertas/o1')
+
+    expect(res.status).toBe(200)
+    expect(res.body.codigo).toBe('AQ-2026-0001')
+  })
+
+  it('guarda el CV en una carpeta privada y avisa por correo', async () => {
+    ofertas.obtenerOfertaPublica.mockResolvedValue(OFERTA)
+    ofertas.crearPostulacion.mockResolvedValue({ id: 'p1', codigo: 'PA-2026-0001' })
+    ofertas.guardarCarpetaPostulacion.mockResolvedValue({
+      id: 'p1', codigo: 'PA-2026-0001', carpetaUrl: 'https://drive/pa1',
+    })
+    drive.driveActivo.mockReturnValue(true)
+    drive.carpetaDeCandidato.mockResolvedValue('carpeta-1')
+    drive.enlaceCarpeta.mockReturnValue('https://drive/pa1')
+    correo.correoActivo.mockReturnValue(true)
+
+    const res = await request(app).post('/api/publico/ofertas/o1/postulaciones')
+      .field('nombre', 'Ana Ficticia').field('correo', 'ana@correo.cl')
+      .attach('cv', Buffer.from('%PDF-1.4'), { filename: 'cv.pdf', contentType: 'application/pdf' })
+
+    expect(res.status).toBe(201)
+    expect(drive.carpetaDeCandidato).toHaveBeenCalledWith('PA-2026-0001 - Ana Ficticia')
+    expect(drive.subirArchivo).toHaveBeenCalled()
+    expect(correo.avisarPostulante).toHaveBeenCalled()
+    expect(correo.avisarPostulacionNueva).toHaveBeenCalled()
+  })
+
+  it('registra la postulación aunque Drive falle', async () => {
+    ofertas.obtenerOfertaPublica.mockResolvedValue(OFERTA)
+    ofertas.crearPostulacion.mockResolvedValue({ id: 'p1', codigo: 'PA-2026-0001' })
+    drive.driveActivo.mockReturnValue(true)
+    drive.carpetaDeCandidato.mockRejectedValue(new Error('Drive caído'))
+
+    const res = await request(app).post('/api/publico/ofertas/o1/postulaciones')
+      .field('nombre', 'Ana Ficticia').field('correo', 'ana@correo.cl')
+      .attach('cv', Buffer.from('%PDF-1.4'), { filename: 'cv.pdf', contentType: 'application/pdf' })
+
+    expect(res.status).toBe(201)
+    expect(res.body.codigo).toBe('PA-2026-0001')
+  })
+
+  it('registra la postulación aunque el correo falle', async () => {
+    ofertas.obtenerOfertaPublica.mockResolvedValue(OFERTA)
+    ofertas.crearPostulacion.mockResolvedValue({ id: 'p1', codigo: 'PA-2026-0001' })
+    correo.correoActivo.mockReturnValue(true)
+    correo.avisarPostulante.mockRejectedValue(new Error('Resend rechazó el destinatario'))
+
+    const res = await request(app).post('/api/publico/ofertas/o1/postulaciones')
+      .field('nombre', 'Ana Ficticia').field('correo', 'ana@correo.cl')
+
+    expect(res.status).toBe(201)
+  })
+
+  it('rechaza un CV que no es PDF', async () => {
+    const res = await request(app).post('/api/publico/ofertas/o1/postulaciones')
+      .field('nombre', 'Ana Ficticia').field('correo', 'ana@correo.cl')
+      .attach('cv', Buffer.from('hola'), { filename: 'cv.txt', contentType: 'text/plain' })
+
+    expect(res.status).toBe(400)
+  })
+
+  it('responde 404 si el código de postulación no existe', async () => {
+    ofertas.postulacionPorCodigo.mockResolvedValue(null)
+
+    expect((await request(app).get('/api/publico/postulaciones/PA-9999')).status).toBe(404)
+  })
+})
+
+describe('Ofertas, caminos que faltaban', () => {
+  it('lista las ofertas filtrando por estado', async () => {
+    ofertas.listarOfertas.mockResolvedValue([OFERTA])
+
+    const res = await request(app).get('/api/ofertas?estado=Publicada')
+      .set('Authorization', ANALISTA)
+
+    expect(res.status).toBe(200)
+    expect(ofertas.listarOfertas).toHaveBeenCalledWith('Publicada')
+  })
+
+  it('muestra el detalle de una oferta', async () => {
+    ofertas.obtenerOferta.mockResolvedValue(OFERTA)
+
+    const res = await request(app).get('/api/ofertas/o1').set('Authorization', ANALISTA)
+
+    expect(res.status).toBe(200)
+  })
+
+  it('responde 404 al pedir una oferta que no existe', async () => {
+    ofertas.obtenerOferta.mockResolvedValue(null)
+
+    expect((await request(app).get('/api/ofertas/o9').set('Authorization', ANALISTA)).status).toBe(404)
+  })
+
+  it('edita una oferta publicada', async () => {
+    ofertas.obtenerOferta.mockResolvedValue(OFERTA)
+    ofertas.actualizarOferta.mockResolvedValue({ ...OFERTA, vacantes: 6 })
+
+    const res = await request(app).patch('/api/ofertas/o1')
+      .set('Authorization', ANALISTA).send({ vacantes: 6 })
+
+    expect(res.status).toBe(200)
+    expect(res.body.vacantes).toBe(6)
+  })
+
+  it('rechaza una modalidad inválida al editar', async () => {
+    ofertas.obtenerOferta.mockResolvedValue(OFERTA)
+
+    const res = await request(app).patch('/api/ofertas/o1')
+      .set('Authorization', ANALISTA).send({ modalidad: 'Teletrabajo' })
+
+    expect(res.status).toBe(400)
+  })
+
+  it('responde 404 al editar una oferta que no existe', async () => {
+    ofertas.obtenerOferta.mockResolvedValue(null)
+
+    const res = await request(app).patch('/api/ofertas/o9')
+      .set('Authorization', ANALISTA).send({ vacantes: 2 })
+
+    expect(res.status).toBe(404)
+  })
+
+  it('rechaza un estado que no existe', async () => {
+    const res = await request(app).patch('/api/ofertas/o1/estado')
+      .set('Authorization', ANALISTA).send({ estado: 'Pausada' })
+
+    expect(res.status).toBe(400)
+  })
+
+  it('responde 404 al cambiar el estado de una oferta que no existe', async () => {
+    ofertas.obtenerOferta.mockResolvedValue(null)
+
+    const res = await request(app).patch('/api/ofertas/o9/estado')
+      .set('Authorization', ANALISTA).send({ estado: 'Publicada' })
+
+    expect(res.status).toBe(404)
+  })
+
+  it('elimina una oferta en borrador', async () => {
+    ofertas.obtenerOferta.mockResolvedValue({ ...OFERTA, estado: 'Borrador' })
+
+    const res = await request(app).delete('/api/ofertas/o1').set('Authorization', ANALISTA)
+
+    expect(res.status).toBe(204)
+    expect(ofertas.eliminarOferta).toHaveBeenCalledWith('o1')
+  })
+
+  it('responde 404 al eliminar una oferta que no existe', async () => {
+    ofertas.obtenerOferta.mockResolvedValue(null)
+
+    expect((await request(app).delete('/api/ofertas/o9').set('Authorization', ANALISTA)).status).toBe(404)
+  })
+
+  it('lista las postulaciones de una oferta', async () => {
+    ofertas.listarPostulaciones.mockResolvedValue([{ id: 'p1', codigo: 'PA-2026-0001' }])
+
+    const res = await request(app).get('/api/ofertas/o1/postulaciones')
+      .set('Authorization', ANALISTA)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toHaveLength(1)
+  })
+
+  it('deriva una postulación a evaluación', async () => {
+    ofertas.actualizarPostulacion.mockResolvedValue({
+      id: 'p1', estado: 'Derivada a evaluación', solicitudId: 's1',
+    })
+
+    const res = await request(app).patch('/api/postulaciones/p1')
+      .set('Authorization', ANALISTA)
+      .send({ estado: 'Derivada a evaluación', solicitudId: 's1' })
+
+    expect(res.status).toBe(200)
+    expect(res.body.solicitudId).toBe('s1')
+  })
+
+  it('responde 404 al actualizar una postulación que no existe', async () => {
+    ofertas.actualizarPostulacion.mockResolvedValue(null)
+
+    const res = await request(app).patch('/api/postulaciones/p9')
+      .set('Authorization', ANALISTA).send({ estado: 'Descartada' })
+
+    expect(res.status).toBe(404)
+  })
+})
+
+describe('Candidatos y solicitudes, caminos completos', () => {
+  it('lista los candidatos', async () => {
+    bd.listarCandidatos.mockResolvedValue([{ id: 'c1', nombre: 'Persona Ficticia' }])
+
+    const res = await request(app).get('/api/candidatos').set('Authorization', ANALISTA)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toHaveLength(1)
+  })
+
+  it('rechaza un correo sin arroba al editar el candidato', async () => {
+    const res = await request(app).patch('/api/candidatos/c1')
+      .set('Authorization', ANALISTA).send({ correo: 'sinarroba' })
+
+    expect(res.status).toBe(400)
+    expect(bd.actualizarCandidato).not.toHaveBeenCalled()
+  })
+
+  it('renombra la carpeta de Drive cuando cambia el nombre', async () => {
+    bd.actualizarCandidato.mockResolvedValue({ id: 'c1', nombre: 'Nombre Nuevo' })
+    bd.carpetaGuardada.mockResolvedValue('carpeta-1')
+    drive.driveActivo.mockReturnValue(true)
+
+    const res = await request(app).patch('/api/candidatos/c1')
+      .set('Authorization', ANALISTA).send({ nombre: 'Nombre Nuevo' })
+
+    expect(res.status).toBe(200)
+    expect(drive.renombrarCarpeta).toHaveBeenCalledWith('carpeta-1', 'Nombre Nuevo')
+  })
+
+  it('actualiza el candidato aunque Drive no pueda renombrar', async () => {
+    bd.actualizarCandidato.mockResolvedValue({ id: 'c1', nombre: 'Nombre Nuevo' })
+    bd.carpetaGuardada.mockRejectedValue(new Error('Drive caído'))
+    drive.driveActivo.mockReturnValue(true)
+
+    const res = await request(app).patch('/api/candidatos/c1')
+      .set('Authorization', ANALISTA).send({ nombre: 'Nombre Nuevo' })
+
+    expect(res.status).toBe(200)
+  })
+
+  it('lista las solicitudes', async () => {
+    bd.listarSolicitudes.mockResolvedValue([{ id: '1' }])
+
+    const res = await request(app).get('/api/solicitudes').set('Authorization', ANALISTA)
+
+    expect(res.status).toBe(200)
+  })
+
+  it('crea la solicitud con carpeta en Drive y avisa por correo', async () => {
+    bd.candidatoPorCorreo.mockResolvedValue({ id: 'c1', nombre: 'Persona Ficticia' })
+    bd.crearSolicitud.mockResolvedValue({ id: '1', cargo: 'Operario de Proceso' })
+    drive.driveActivo.mockReturnValue(true)
+    drive.carpetaDeCandidato.mockResolvedValue('carpeta-1')
+    drive.enlaceCarpeta.mockReturnValue('https://drive/c1')
+    correo.correoActivo.mockReturnValue(true)
+
+    const res = await request(app).post('/api/solicitudes')
+      .set('Authorization', ANALISTA).send(SOLICITUD_VALIDA)
+
+    expect(res.status).toBe(201)
+    expect(drive.copiarPlantillas).toHaveBeenCalled()
+    expect(correo.avisarCandidato).toHaveBeenCalled()
+    expect(correo.avisarReclutamiento).toHaveBeenCalled()
+  })
+
+  it('crea la solicitud aunque el correo falle', async () => {
+    bd.candidatoPorCorreo.mockResolvedValue({ id: 'c1', nombre: 'Persona Ficticia' })
+    bd.crearSolicitud.mockResolvedValue({ id: '1' })
+    correo.correoActivo.mockReturnValue(true)
+    correo.avisarCandidato.mockRejectedValue(new Error('Resend rechazó el destinatario'))
+
+    const res = await request(app).post('/api/solicitudes')
+      .set('Authorization', ANALISTA).send(SOLICITUD_VALIDA)
+
+    expect(res.status).toBe(201)
+  })
+
+  it('guarda las competencias y responde con la solicitud', async () => {
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1', familiaCargo: 'Operaciones' })
+    bd.actualizarSolicitud.mockResolvedValue({ id: '1', etapa: 'Entrevista realizada' })
+
+    const res = await request(app).patch('/api/solicitudes/1')
+      .set('Authorization', EVALUADOR).send({ competencias: COMPETENCIAS_OPERACIONES })
+
+    expect(res.status).toBe(200)
+    expect(res.body.etapa).toBe('Entrevista realizada')
+  })
+})
+
+describe('Subida del CV', () => {
+  it('exige el archivo', async () => {
+    const res = await request(app).post('/api/solicitudes/1/cv').set('Authorization', ANALISTA)
+
+    expect(res.status).toBe(400)
+  })
+
+  it('responde 404 si la solicitud no existe', async () => {
+    bd.obtenerSolicitud.mockResolvedValue(null)
+
+    const res = await request(app).post('/api/solicitudes/9/cv').set('Authorization', ANALISTA)
+      .attach('cv', Buffer.from('%PDF-1.4'), { filename: 'cv.pdf', contentType: 'application/pdf' })
+
+    expect(res.status).toBe(404)
+  })
+
+  it('responde 409 si la solicitud no tiene carpeta', async () => {
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1' })
+
+    const res = await request(app).post('/api/solicitudes/1/cv').set('Authorization', ANALISTA)
+      .attach('cv', Buffer.from('%PDF-1.4'), { filename: 'cv.pdf', contentType: 'application/pdf' })
+
+    expect(res.status).toBe(409)
+  })
+
+  it('sube el CV a la carpeta del candidato', async () => {
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1', carpetaId: 'carpeta-1' })
+    drive.subirArchivo.mockResolvedValue({ name: 'cv.pdf', webViewLink: 'https://drive/cv' })
+
+    const res = await request(app).post('/api/solicitudes/1/cv').set('Authorization', ANALISTA)
+      .attach('cv', Buffer.from('%PDF-1.4'), { filename: 'cv.pdf', contentType: 'application/pdf' })
+
+    expect(res.status).toBe(201)
+    expect(res.body.enlace).toBe('https://drive/cv')
+  })
+})
+
+describe('Entrevista con Calendar y Meet', () => {
+  const LISTA_EVALUADORES = [{ id: 2, nombre: 'Paula Herrera' }, { id: 4, nombre: 'Daniela Fuentes' }]
+
+  it('guarda el enlace de Meet que devuelve el calendario', async () => {
+    bd.listarEvaluadores.mockResolvedValue(LISTA_EVALUADORES)
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1', candidato: { nombre: 'Persona Ficticia' } })
+    bd.agendarEntrevista.mockResolvedValue({ id: '1', meetUrl: 'https://meet.google.com/abc-defg-hij' })
+    calendario.calendarioActivo.mockReturnValue(true)
+    calendario.crearEntrevista.mockResolvedValue({
+      eventoUrl: 'https://calendar.google.com/evento',
+      meetUrl: 'https://meet.google.com/abc-defg-hij',
+    })
+
+    const res = await request(app).post('/api/solicitudes/1/entrevista')
+      .set('Authorization', ANALISTA)
+      .send({ fecha: '2026-12-15', hora: '15:00', duracionMin: 45, entrevistador: 'Daniela Fuentes' })
+
+    expect(res.status).toBe(200)
+    expect(bd.agendarEntrevista).toHaveBeenCalledWith('1', expect.objectContaining({
+      eventoUrl: 'https://calendar.google.com/evento',
+      meetUrl: 'https://meet.google.com/abc-defg-hij',
+    }))
+  })
+
+  it('agenda igual si el calendario falla, pero sin enlaces', async () => {
+    bd.listarEvaluadores.mockResolvedValue(LISTA_EVALUADORES)
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1', candidato: { nombre: 'Persona Ficticia' } })
+    bd.agendarEntrevista.mockResolvedValue({ id: '1' })
+    calendario.calendarioActivo.mockReturnValue(true)
+    calendario.crearEntrevista.mockRejectedValue(new Error('Google no respondió'))
+
+    const res = await request(app).post('/api/solicitudes/1/entrevista')
+      .set('Authorization', ANALISTA)
+      .send({ fecha: '2026-12-15', hora: '15:00', entrevistador: 'Daniela Fuentes' })
+
+    expect(res.status).toBe(200)
+    expect(bd.agendarEntrevista).toHaveBeenCalledWith('1', expect.objectContaining({
+      eventoUrl: null, meetUrl: null,
+    }))
+  })
+
+  it('responde 404 si la solicitud no existe', async () => {
+    bd.listarEvaluadores.mockResolvedValue(LISTA_EVALUADORES)
+    bd.obtenerSolicitud.mockResolvedValue(null)
+
+    const res = await request(app).post('/api/solicitudes/9/entrevista')
+      .set('Authorization', ANALISTA)
+      .send({ fecha: '2026-12-15', hora: '15:00', entrevistador: 'Daniela Fuentes' })
+
+    expect(res.status).toBe(404)
+  })
+})
+
+describe('Borrador de informe con IA', () => {
+  it('avisa si la integración de IA no está configurada', async () => {
+    const res = await request(app).post('/api/solicitudes/1/informe').set('Authorization', EVALUADOR)
+
+    expect(res.status).toBe(503)
+  })
+
+  it('responde 404 si la solicitud no existe', async () => {
+    llm.llmActivo.mockReturnValue(true)
+    bd.obtenerSolicitud.mockResolvedValue(null)
+
+    const res = await request(app).post('/api/solicitudes/9/informe').set('Authorization', EVALUADOR)
+
+    expect(res.status).toBe(404)
+  })
+
+  it('no redacta antes de que la entrevista se realice', async () => {
+    llm.llmActivo.mockReturnValue(true)
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1', etapa: 'Entrevista agendada' })
+
+    const res = await request(app).post('/api/solicitudes/1/informe').set('Authorization', EVALUADOR)
+
+    expect(res.status).toBe(409)
+    expect(redactarInforme).not.toHaveBeenCalled()
+  })
+
+  it('devuelve el borrador para que la evaluadora lo revise', async () => {
+    llm.llmActivo.mockReturnValue(true)
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1', etapa: 'Entrevista realizada' })
+    redactarInforme.mockResolvedValue('Borrador del informe.')
+
+    const res = await request(app).post('/api/solicitudes/1/informe').set('Authorization', EVALUADOR)
+
+    expect(res.status).toBe(200)
+    expect(res.body.texto).toBe('Borrador del informe.')
+  })
+
+  it('responde 502 si el modelo falla', async () => {
+    llm.llmActivo.mockReturnValue(true)
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1', etapa: 'Entrevista realizada' })
+    redactarInforme.mockRejectedValue(new Error('El modelo no respondió'))
+
+    const res = await request(app).post('/api/solicitudes/1/informe').set('Authorization', EVALUADOR)
+
+    expect(res.status).toBe(502)
+  })
+})
+
+describe('Informe revisado en Drive', () => {
+  it('rechaza un informe vacío', async () => {
+    const res = await request(app).post('/api/solicitudes/1/informe/drive')
+      .set('Authorization', EVALUADOR).send({ texto: '   ' })
+
+    expect(res.status).toBe(400)
+  })
+
+  it('responde 404 si la solicitud no existe', async () => {
+    bd.obtenerSolicitud.mockResolvedValue(null)
+
+    const res = await request(app).post('/api/solicitudes/9/informe/drive')
+      .set('Authorization', EVALUADOR).send({ texto: 'Informe revisado.' })
+
+    expect(res.status).toBe(404)
+  })
+
+  it('responde 409 si la solicitud no tiene carpeta', async () => {
+    bd.obtenerSolicitud.mockResolvedValue({ id: '1', etapa: 'Entrevista realizada' })
+
+    const res = await request(app).post('/api/solicitudes/1/informe/drive')
+      .set('Authorization', EVALUADOR).send({ texto: 'Informe revisado.' })
+
+    expect(res.status).toBe(409)
+  })
+
+  it('responde 502 si Drive falla al subir', async () => {
+    bd.obtenerSolicitud.mockResolvedValue({
+      id: '1', etapa: 'Entrevista realizada', carpetaId: 'carpeta-1',
+    })
+    drive.subirDocumento.mockRejectedValue(new Error('Drive caído'))
+
+    const res = await request(app).post('/api/solicitudes/1/informe/drive')
+      .set('Authorization', EVALUADOR).send({ texto: 'Informe revisado.' })
+
+    expect(res.status).toBe(502)
+  })
+})
+
+describe('Manejo de errores', () => {
+  it('traduce el correo duplicado de la base a un 409', async () => {
+    bd.candidatoPorCorreo.mockRejectedValue(
+      Object.assign(new Error('duplicado'), { code: '23505' }),
+    )
+
+    const res = await request(app).post('/api/solicitudes')
+      .set('Authorization', ANALISTA).send(SOLICITUD_VALIDA)
+
+    expect(res.status).toBe(409)
+  })
+
+  it('responde 500 ante un error inesperado sin botar el servidor', async () => {
+    bd.listarSolicitudes.mockRejectedValue(new Error('la base se cayó'))
+
+    const res = await request(app).get('/api/solicitudes').set('Authorization', ANALISTA)
+
+    expect(res.status).toBe(500)
+    expect(res.body.error).toBe('Error interno del servidor.')
   })
 })
