@@ -40,6 +40,7 @@ export const openapi = {
   },
 
   servers: [
+    { url: 'https://aquachile-api-h7ar.onrender.com', description: 'Servicio publicado en Render' },
     { url: 'http://localhost:3000', description: 'Entorno local de desarrollo' },
   ],
 
