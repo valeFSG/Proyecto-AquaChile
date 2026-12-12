@@ -524,14 +524,17 @@ if (!process.env.VITEST) {
     process.exit(1)
   }
 
-  app.listen(3000, (error) => {
+    // En local es el 3000; en el despliegue el puerto lo asigna el proveedor.
+  const PUERTO = process.env.PORT ?? 3000
+
+  app.listen(PUERTO, (error) => {
     if (error) {
       console.error(error.code === 'EADDRINUSE'
-        ? 'El puerto 3000 ya está en uso: la API ya está encendida en otra terminal.'
+        ? `El puerto ${PUERTO} ya está en uso: la API ya está encendida en otra terminal.`
         : error.message)
       process.exit(1)
     }
-    console.log('API escuchando en http://localhost:3000')
+    console.log(`API escuchando en el puerto ${PUERTO}`)
     console.log('Drive:', driveActivo() ? 'conectado' : 'apagado')
     if (secretoTemporal()) {
       console.warn('Falta JWT_SECRET en api/.env: las sesiones se cerrarán al reiniciar el API.')

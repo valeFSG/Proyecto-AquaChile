@@ -1,6 +1,7 @@
 import { borrarSesion, leerSesion, EVENTO_EXPIRADA } from '../lib/almacenSesion'
 
-const BASE = 'http://localhost:3000/api'
+// En local apunta al API de desarrollo; en el despliegue, a la variable de entorno.
+const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
 
 // Envoltura de fetch: agrega el token y lanza un error con el mensaje del servidor
 // si la respuesta no fue correcta.
