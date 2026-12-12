@@ -9,6 +9,9 @@ import Solicitar from './pages/Solicitar'
 import Informes from './pages/Informes'
 import Indicadores from './pages/Indicadores'
 import Ofertas from './pages/Ofertas'
+import DetalleOferta from './pages/DetalleOferta'
+import ConsultaPostulacion from './pages/ConsultaPostulacion'
+import GestionOfertas from './pages/GestionOfertas'
 import { ACCIONES } from './lib/sesion'
 
 function App() {
@@ -17,6 +20,8 @@ function App() {
       <Route path="/login" element={<Login />} />
       <Route element={<LayoutPublico />}>
         <Route path="/ofertas" element={<Ofertas />} />
+        <Route path="/ofertas/:id" element={<DetalleOferta />} />
+        <Route path="/postulacion" element={<ConsultaPostulacion />} />
       </Route>
       <Route
         element={
@@ -33,6 +38,14 @@ function App() {
           element={
             <RutaProtegida permiso={ACCIONES.VER_INDICADORES}>
               <Indicadores />
+            </RutaProtegida>
+          }
+        />
+        <Route
+          path="/gestion-ofertas"
+          element={
+            <RutaProtegida permiso={ACCIONES.GESTIONAR_OFERTAS}>
+              <GestionOfertas />
             </RutaProtegida>
           }
         />

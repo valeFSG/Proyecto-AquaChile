@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useSesion } from '../context/sesion'
 import { CUENTAS_DEMO } from '../lib/sesion'
 import logo from '../assets/logo-aquachile-blanco.png'
@@ -88,6 +88,11 @@ function Login() {
             </button>
           ))}
         </div>
+
+        <Link to="/ofertas" className="login-portal">
+          <i className="bi bi-briefcase" aria-hidden="true" />
+          ¿Buscas trabajo? Revisa nuestras ofertas laborales
+        </Link>
       </form>
     </div>
   )

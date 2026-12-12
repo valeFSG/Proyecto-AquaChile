@@ -32,4 +32,12 @@ describe('pedir', () => {
     expect(alExpirar).toHaveBeenCalledOnce()
     window.removeEventListener(EVENTO_EXPIRADA, alExpirar)
   })
+
+  it('devuelve null cuando la respuesta es 204 sin cuerpo', async () => {
+    const json = vi.fn()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 204, json }))
+
+    expect(await pedir('/ofertas/1', { method: 'DELETE' })).toBeNull()
+    expect(json).not.toHaveBeenCalled()
+  })
 })
