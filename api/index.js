@@ -1,4 +1,5 @@
 import express from 'express'
+import swaggerUi from 'swagger-ui-express'
 import cors from 'cors'
 import multer from 'multer'
 import {
@@ -20,6 +21,7 @@ import {
 } from './seguridad.js'
 import * as bd from './bd/repositorio.js'
 import * as ofertas from './bd/repositorio-ofertas.js'
+import { openapi } from './openapi.js'
 
 const app = express()
 
@@ -78,6 +80,12 @@ app.post('/api/login', async (req, res) => {
     usuario: { correo: usuario.correo, nombre: usuario.nombre, rol: usuario.rol },
   })
 })
+
+// La documentación de la API es pública: va antes del middleware de sesión.
+app.get('/api/docs.json', (req, res) => res.json(openapi))
+app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapi, {
+  customSiteTitle: 'API · Evaluación psicolaboral AquaChile',
+}))
 
 // --- Portal público de ofertas -------------------------------------------
 // Va ANTES del middleware de autenticación: Express evalúa en orden de
