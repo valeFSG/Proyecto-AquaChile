@@ -604,3 +604,4 @@ a.btn-volver { text-decoration: none; display: inline-flex; align-items: center;
 .postulacion-fila { padding: .9rem 0; border-top: 1px solid var(--linea); }
 .postulacion-fila:first-of-type { border-top: none; padding-top: 0; }
 .aviso-ok { background: rgba(45,212,191,.1); border: 1px solid rgba(45,212,191,.3); border-radius: 10px; padding: .75rem 1rem; color: var(--esmeralda); font-size: .88rem; }
+.confirmar-borrado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding: .75rem 1rem; border: 1px solid rgba(251,113,133,.35); border-radius: 10px; background: rgba(251,113,133,.08); color: var(--rosa); font-size: .85rem; }

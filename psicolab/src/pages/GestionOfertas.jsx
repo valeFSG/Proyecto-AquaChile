@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useSesion } from '../context/sesion'
 import {
-  listarOfertas, crearOferta, cambiarEstadoOferta, listarPostulaciones,
+  listarOfertas, crearOferta, editarOferta, eliminarOferta, cambiarEstadoOferta, listarPostulaciones,
   cambiarEstadoPostulacion, derivarPostulacion,
 } from '../services/gestionOfertas'
 import {
@@ -16,6 +16,8 @@ function GestionOfertas() {
   const [elegidaId, setElegidaId] = useState(null)
   const [postulaciones, setPostulaciones] = useState([])
   const [creando, setCreando] = useState(false)
+  const [editando, setEditando] = useState(false)
+  const [confirmarBorrado, setConfirmarBorrado] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState(null)
   const [error, setError] = useState(null)
@@ -36,6 +38,8 @@ function GestionOfertas() {
 
   const elegir = (oferta) => {
     setElegidaId(oferta.id)
+    setEditando(false)
+    setConfirmarBorrado(false)
     setPostulaciones([])
     setAviso(null)
     setError(null)
@@ -51,9 +55,11 @@ function GestionOfertas() {
       setAviso(mensaje)
       await cargarOfertas()
       if (elegidaId) await cargarPostulaciones(elegidaId)
+      return true
     } catch (err) {
       setAviso(null)
       setError(err.message)
+      return false
     } finally {
       setOcupado(false)
     }
@@ -65,6 +71,20 @@ function GestionOfertas() {
     await cargarOfertas()
     elegir(nueva)
     setAviso(`Oferta ${nueva.codigo} creada en borrador.`)
+  }
+
+  const guardarCambios = async (datos) => {
+    await editarOferta(elegida.id, datos)
+    setEditando(false)
+    await cargarOfertas()
+    setAviso(`Se guardaron los cambios de ${elegida.codigo}.`)
+  }
+
+  const borrarOferta = async () => {
+    const { codigo } = elegida
+    setConfirmarBorrado(false)
+    const eliminada = await ejecutar(() => eliminarOferta(elegida.id), `La oferta ${codigo} se eliminó.`)
+    if (eliminada) setElegidaId(null)
   }
 
   return (
@@ -81,7 +101,7 @@ function GestionOfertas() {
         )}
       </div>
 
-      {creando && <FormularioOferta onCrear={guardarOferta} onCancelar={() => setCreando(false)} />}
+      {creando && <FormularioOferta onGuardar={guardarOferta} onCancelar={() => setCreando(false)} />}
 
       {aviso && <div className="aviso-ok mb-3" role="status"><i className="bi bi-check-circle me-2" aria-hidden="true" />{aviso}</div>}
       {error && <div className="mensaje-error mb-3">{error}</div>}
@@ -120,6 +140,8 @@ function GestionOfertas() {
               <i className="bi bi-hand-index d-block fs-3 mb-2" aria-hidden="true" />
               Elige una oferta para ver su detalle y sus postulaciones.
             </div>
+          ) : editando ? (
+            <FormularioOferta key={elegida.id} oferta={elegida} onGuardar={guardarCambios} onCancelar={() => setEditando(false)} />
           ) : (
             <>
               <section className="bloque mb-3">
@@ -148,8 +170,27 @@ function GestionOfertas() {
                       <i className={`bi ${a.icono} me-1`} aria-hidden="true" />{a.texto}
                     </button>
                   ))}
-                  {elegida.estado === 'Cerrada' && <span className="subtitulo">Una oferta cerrada ya no cambia de estado.</span>}
+                  {elegida.estado !== 'Cerrada' && (
+                    <button type="button" className="btn-cancelar" disabled={ocupado} onClick={() => setEditando(true)}>
+                      <i className="bi bi-pencil me-1" aria-hidden="true" />Editar
+                    </button>
+                  )}
+                  {elegida.estado === 'Borrador' && !confirmarBorrado && (
+                    <button type="button" className="btn-descartar" disabled={ocupado} onClick={() => setConfirmarBorrado(true)}>
+                      <i className="bi bi-trash me-1" aria-hidden="true" />Eliminar
+                    </button>
+                  )}
+                  {elegida.estado === 'Cerrada' && <span className="subtitulo">Una oferta cerrada ya no cambia de estado ni se edita.</span>}
                 </div>
+                {confirmarBorrado && (
+                  <div className="confirmar-borrado mt-3" role="alert">
+                    <span>¿Eliminar {elegida.codigo}? Esta acción no se puede deshacer.</span>
+                    <span className="d-flex gap-2">
+                      <button type="button" className="btn-cancelar py-1" onClick={() => setConfirmarBorrado(false)}>No</button>
+                      <button type="button" className="btn-descartar py-1" disabled={ocupado} onClick={borrarOferta}>Sí, eliminar</button>
+                    </span>
+                  </div>
+                )}
               </section>
 
               <section className="bloque">

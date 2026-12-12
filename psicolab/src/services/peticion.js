@@ -23,7 +23,8 @@ export async function pedir(ruta, opciones = {}, mensajeError) {
     throw new Error(cuerpo?.error ?? mensajeError)
   }
 
-  return respuesta.json()
+  // 204 (por ejemplo al eliminar) no trae cuerpo.
+  return respuesta.status === 204 ? null : respuesta.json()
 }
 
 export const conJson = (metodo, datos) => ({

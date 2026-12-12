@@ -11,6 +11,14 @@ export function crearOferta(datos) {
   return pedir('/ofertas', conJson('POST', datos), 'No se pudo crear la oferta.')
 }
 
+export function editarOferta(id, datos) {
+  return pedir(`/ofertas/${id}`, conJson('PATCH', datos), 'No se pudo guardar la oferta.')
+}
+
+export function eliminarOferta(id) {
+  return pedir(`/ofertas/${id}`, { method: 'DELETE' }, 'No se pudo eliminar la oferta.')
+}
+
 export function cambiarEstadoOferta(id, estado) {
   return pedir(`/ofertas/${id}/estado`, conJson('PATCH', { estado }), 'No se pudo cambiar el estado.')
 }

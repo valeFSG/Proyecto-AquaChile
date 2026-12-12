@@ -7,6 +7,18 @@ const VACIO = {
   fechaCierre: '', descripcion: '', requisitos: '', funciones: '', beneficios: '',
 }
 
+// Pasa una oferta guardada al formato del formulario (las listas, una por línea).
+const aFormulario = (oferta) => ({
+  ...VACIO,
+  ...Object.fromEntries(Object.keys(VACIO).map((campo) => [campo, oferta[campo] ?? ''])),
+  vacantes: String(oferta.vacantes ?? 1),
+  rentaBruta: oferta.rentaBruta == null ? '' : String(oferta.rentaBruta),
+  fechaCierre: oferta.fechaCierre ?? '',
+  requisitos: (oferta.requisitos ?? []).join('\n'),
+  funciones: (oferta.funciones ?? []).join('\n'),
+  beneficios: (oferta.beneficios ?? []).join('\n'),
+})
+
 function validar(d) {
   const errores = {}
   if (!d.cargo.trim()) errores.cargo = 'Escribe el cargo.'
@@ -18,9 +30,10 @@ function validar(d) {
   return errores
 }
 
-// La oferta siempre nace en Borrador: publicarla es un paso aparte.
-function FormularioOferta({ onCrear, onCancelar }) {
-  const [datos, setDatos] = useState(VACIO)
+// Sirve para crear (nace en Borrador) y para editar una oferta existente (recibe "oferta").
+function FormularioOferta({ oferta = null, onGuardar, onCancelar }) {
+  const editando = Boolean(oferta)
+  const [datos, setDatos] = useState(() => (editando ? aFormulario(oferta) : VACIO))
   const [errores, setErrores] = useState({})
   const [guardando, setGuardando] = useState(false)
   const [errorServidor, setErrorServidor] = useState(null)
@@ -36,7 +49,7 @@ function FormularioOferta({ onCrear, onCancelar }) {
 
     setGuardando(true)
     try {
-      await onCrear({
+      await onGuardar({
         cargo: datos.cargo.trim(),
         familiaCargo: datos.familiaCargo,
         ubicacion: datos.ubicacion.trim(),
@@ -61,8 +74,8 @@ function FormularioOferta({ onCrear, onCancelar }) {
   return (
     <form className="bloque mb-4" onSubmit={enviar} noValidate>
       <h2 className="bloque-titulo">
-        <i className="bi bi-file-earmark-plus" aria-hidden="true" />
-        Nueva oferta
+        <i className={`bi ${editando ? 'bi-pencil-square' : 'bi-file-earmark-plus'}`} aria-hidden="true" />
+        {editando ? `Editar ${oferta.codigo}` : 'Nueva oferta'}
       </h2>
 
       <div className="row g-3">
@@ -123,7 +136,7 @@ function FormularioOferta({ onCrear, onCancelar }) {
       <div className="d-flex justify-content-end gap-2 mt-4">
         <button type="button" className="btn-cancelar" onClick={onCancelar} disabled={guardando}>Cancelar</button>
         <button type="submit" className="btn btn-nuevo" disabled={guardando}>
-          {guardando ? 'Guardando…' : 'Guardar como borrador'}
+          {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Guardar como borrador'}
         </button>
       </div>
     </form>
