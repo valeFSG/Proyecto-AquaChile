@@ -11,7 +11,9 @@ import { limpiarCompetencias, validarCompetencias } from './competencias.js'
 import {
   avisarCandidato, avisarPostulacionNueva, avisarPostulante, avisarReclutamiento, correoActivo,
 } from './servicios/resend.js'
-import { calendarioActivo, crearEntrevista } from './servicios/google_calendar.js'
+import {
+  calendarioActivo, crearEntrevista, reprogramarEntrevista,
+} from './servicios/google_calendar.js'
 import { llmActivo } from './servicios/llm.js'
 import { redactarInforme } from './informe.js'
 import { bdConfigurada } from './bd/conexion.js'
@@ -398,28 +400,43 @@ app.post('/api/solicitudes/:id/entrevista', permitir(ACCIONES.MOVER_ETAPA), asyn
 
    // El evento es un apoyo: si el calendario falla, la entrevista igual
    // queda agendada en el sistema.
-  let eventoUrl = null
-  let meetUrl = null
+  // Si ya hay un evento, se mueve ese en vez de crear otro: la sala de Meet
+  // y las invitaciones se conservan y el calendario no queda con duplicados.
+  let eventoId = solicitud.eventoId ?? null
+  let eventoUrl = solicitud.eventoUrl ?? null
+  let meetUrl = solicitud.meetUrl ?? null
 
   if (calendarioActivo()) {
     try {
-      const evento = await crearEntrevista({
-        solicitud,
-        fecha,
-        hora,
-        duracionMin: Number(duracionMin) || 60,
-        entrevistador,
-      })
+      const evento = eventoId
+        ? await reprogramarEntrevista({
+          eventoId,
+          solicitud,
+          fecha,
+          hora,
+          duracionMin: Number(duracionMin) || 60,
+          entrevistador,
+        })
+        : await crearEntrevista({
+          solicitud,
+          fecha,
+          hora,
+          duracionMin: Number(duracionMin) || 60,
+          entrevistador,
+        })
+
+      eventoId = evento.eventoId
       eventoUrl = evento.eventoUrl
       meetUrl = evento.meetUrl
     } catch (error) {
-      console.error('No se pudo crear el evento:', error.message)
+      console.error('No se pudo guardar el evento:', error.message)
     }
   }
 
   res.json(await bd.agendarEntrevista(req.params.id, {
     fechaEntrevista: `${fecha}T${hora}:00`,
     entrevistador,
+    eventoId,
     eventoUrl,
     meetUrl,
   }))

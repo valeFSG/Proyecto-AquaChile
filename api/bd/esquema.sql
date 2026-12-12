@@ -45,6 +45,7 @@ CREATE TABLE solicitud (
   carpeta_url     TEXT,
   fecha_entrevista TIMESTAMP,
   entrevistador    TEXT,
+  evento_id        TEXT,
   evento_url       TEXT,
   meet_url         TEXT,
   informe_url      TEXT

@@ -29,7 +29,7 @@ vi.mock('./servicios/resend.js', () => ({
   avisarPostulante: vi.fn(), avisarPostulacionNueva: vi.fn(),
 }))
 vi.mock('./servicios/google_calendar.js', () => ({
-  calendarioActivo: vi.fn(() => false), crearEntrevista: vi.fn(),
+  calendarioActivo: vi.fn(() => false), crearEntrevista: vi.fn(), reprogramarEntrevista: vi.fn(),
 }))
 vi.mock('./servicios/llm.js', () => ({ llmActivo: vi.fn(() => false) }))
 vi.mock('./informe.js', () => ({ redactarInforme: vi.fn() }))
@@ -960,5 +960,80 @@ describe('Manejo de errores', () => {
 
     expect(res.status).toBe(500)
     expect(res.body.error).toBe('Error interno del servidor.')
+  })
+})
+
+describe('Reprogramar la entrevista', () => {
+  const EVALUADORES_REPRO = [{ id: 2, nombre: 'Paula Herrera' }, { id: 4, nombre: 'Daniela Fuentes' }]
+
+  const AGENDADA = {
+    id: '1',
+    etapa: 'Entrevista agendada',
+    candidato: { nombre: 'Persona Ficticia' },
+    eventoId: 'evt-123',
+    eventoUrl: 'https://calendar.google.com/evento',
+    meetUrl: 'https://meet.google.com/abc-defg-hij',
+  }
+
+  it('mueve el evento existente en vez de crear uno nuevo', async () => {
+    bd.listarEvaluadores.mockResolvedValue(EVALUADORES_REPRO)
+    bd.obtenerSolicitud.mockResolvedValue(AGENDADA)
+    bd.agendarEntrevista.mockResolvedValue({ ...AGENDADA, fechaEntrevista: '2026-12-18T10:00:00' })
+    calendario.calendarioActivo.mockReturnValue(true)
+    calendario.reprogramarEntrevista.mockResolvedValue({
+      eventoId: 'evt-123',
+      eventoUrl: 'https://calendar.google.com/evento',
+      meetUrl: 'https://meet.google.com/abc-defg-hij',
+    })
+
+    const res = await request(app).post('/api/solicitudes/1/entrevista')
+      .set('Authorization', ANALISTA)
+      .send({ fecha: '2026-12-18', hora: '10:00', entrevistador: 'Daniela Fuentes' })
+
+    expect(res.status).toBe(200)
+    expect(calendario.reprogramarEntrevista).toHaveBeenCalledWith(
+      expect.objectContaining({ eventoId: 'evt-123', fecha: '2026-12-18', hora: '10:00' }),
+    )
+    expect(calendario.crearEntrevista).not.toHaveBeenCalled()
+  })
+
+  it('conserva la sala de Meet al reprogramar', async () => {
+    bd.listarEvaluadores.mockResolvedValue(EVALUADORES_REPRO)
+    bd.obtenerSolicitud.mockResolvedValue(AGENDADA)
+    bd.agendarEntrevista.mockResolvedValue(AGENDADA)
+    calendario.calendarioActivo.mockReturnValue(true)
+    calendario.reprogramarEntrevista.mockResolvedValue({
+      eventoId: 'evt-123',
+      eventoUrl: 'https://calendar.google.com/evento',
+      meetUrl: 'https://meet.google.com/abc-defg-hij',
+    })
+
+    await request(app).post('/api/solicitudes/1/entrevista')
+      .set('Authorization', ANALISTA)
+      .send({ fecha: '2026-12-18', hora: '10:00', entrevistador: 'Daniela Fuentes' })
+
+    expect(bd.agendarEntrevista).toHaveBeenCalledWith('1', expect.objectContaining({
+      eventoId: 'evt-123',
+      meetUrl: 'https://meet.google.com/abc-defg-hij',
+    }))
+  })
+
+  it('no pierde los enlaces guardados si el calendario falla al reprogramar', async () => {
+    bd.listarEvaluadores.mockResolvedValue(EVALUADORES_REPRO)
+    bd.obtenerSolicitud.mockResolvedValue(AGENDADA)
+    bd.agendarEntrevista.mockResolvedValue(AGENDADA)
+    calendario.calendarioActivo.mockReturnValue(true)
+    calendario.reprogramarEntrevista.mockRejectedValue(new Error('Google no respondió'))
+
+    const res = await request(app).post('/api/solicitudes/1/entrevista')
+      .set('Authorization', ANALISTA)
+      .send({ fecha: '2026-12-18', hora: '10:00', entrevistador: 'Daniela Fuentes' })
+
+    expect(res.status).toBe(200)
+    expect(bd.agendarEntrevista).toHaveBeenCalledWith('1', expect.objectContaining({
+      eventoId: 'evt-123',
+      eventoUrl: 'https://calendar.google.com/evento',
+      meetUrl: 'https://meet.google.com/abc-defg-hij',
+    }))
   })
 })

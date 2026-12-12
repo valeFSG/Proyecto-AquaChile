@@ -81,6 +81,38 @@ export async function crearEntrevista({ solicitud, fecha, hora, duracionMin, ent
   })
 
   return {
+    eventoId: data.id,
+    eventoUrl: data.htmlLink,
+    meetUrl: data.hangoutLink ?? null,
+  }
+}
+
+// Mueve el evento que ya existe en vez de crear uno nuevo: así la sala de Meet
+// y las invitaciones se mantienen, y el calendario no queda con duplicados.
+export async function reprogramarEntrevista({ eventoId, solicitud, fecha, hora, duracionMin, entrevistador }) {
+  const nombre = solicitud.candidato?.nombre ?? 'Candidato'
+
+  const descripcion = [
+    `Candidato: ${nombre}`,
+    `Cargo: ${solicitud.cargo} · ${solicitud.familiaCargo}`,
+    `Entrevistador: ${entrevistador}`,
+    `Solicitada por: ${solicitud.analista}`,
+    solicitud.carpetaUrl ? `\nDocumentos del candidato: ${solicitud.carpetaUrl}` : '',
+  ].filter(Boolean).join('\n')
+
+  const { data } = await conectar().events.patch({
+    calendarId: 'primary',
+    eventId: eventoId,
+    sendUpdates: 'all',
+    requestBody: {
+      description: descripcion,
+      start: { dateTime: `${fecha}T${hora}:00`, timeZone: ZONA },
+      end: { dateTime: sumarMinutos(fecha, hora, duracionMin), timeZone: ZONA },
+    },
+  })
+
+  return {
+    eventoId: data.id,
     eventoUrl: data.htmlLink,
     meetUrl: data.hangoutLink ?? null,
   }

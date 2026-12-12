@@ -2,12 +2,16 @@ import { useState } from 'react'
 
 const DURACIONES = [30, 45, 60, 90]
 
-function FormularioEntrevista({ evaluadores = [], onConfirmar, onCancelar }) {
+// El mismo formulario sirve para agendar y para reprogramar: lo único que
+// cambia son los valores con los que parte y los textos.
+function FormularioEntrevista({
+  evaluadores = [], onConfirmar, onCancelar, valoresIniciales, reprogramando = false,
+}) {
   const [datos, setDatos] = useState({
-    fecha: '',
-    hora: '',
-    duracionMin: 60,
-    entrevistador: '',
+    fecha: valoresIniciales?.fecha ?? '',
+    hora: valoresIniciales?.hora ?? '',
+    duracionMin: valoresIniciales?.duracionMin ?? 60,
+    entrevistador: valoresIniciales?.entrevistador ?? '',
   })
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
@@ -40,7 +44,17 @@ function FormularioEntrevista({ evaluadores = [], onConfirmar, onCancelar }) {
 
   return (
     <div className="bloque mb-4">
-      <h2 className="bloque-titulo"><i className="bi bi-calendar-plus" aria-hidden="true" />Agendar entrevista</h2>
+      <h2 className="bloque-titulo">
+        <i className={`bi ${reprogramando ? 'bi-calendar2-check' : 'bi-calendar-plus'}`} aria-hidden="true" />
+        {reprogramando ? 'Reprogramar entrevista' : 'Agendar entrevista'}
+      </h2>
+
+      {reprogramando && (
+        <p className="texto-apoyo mb-3">
+          Se moverá el evento que ya existe en Google Calendar. La sala de Meet se
+          mantiene y los participantes reciben el aviso del cambio.
+        </p>
+      )}
 
       <div className="row g-3">
         <div className="col-6 col-md-3">
@@ -104,8 +118,9 @@ function FormularioEntrevista({ evaluadores = [], onConfirmar, onCancelar }) {
       {error && <span className="campo-error d-block mt-2">{error}</span>}
 
       <p className="campo-ayuda mt-2 mb-0">
-        Se creará el evento en Google Calendar con el enlace a la carpeta del
-        candidato.
+        {reprogramando
+          ? 'Se moverá el evento existente en Google Calendar, conservando la sala de Meet.'
+          : 'Se creará el evento en Google Calendar con el enlace a la carpeta del candidato.'}
       </p>
 
       <div className="d-flex justify-content-end gap-2 mt-3">
@@ -123,7 +138,9 @@ function FormularioEntrevista({ evaluadores = [], onConfirmar, onCancelar }) {
           disabled={guardando}
           onClick={confirmar}
         >
-          {guardando ? 'Agendando…' : 'Agendar y crear evento'}
+          {guardando
+            ? (reprogramando ? 'Reprogramando…' : 'Agendando…')
+            : (reprogramando ? 'Reprogramar y mover el evento' : 'Agendar y crear evento')}
         </button>
       </div>
     </div>

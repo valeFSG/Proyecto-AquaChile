@@ -22,6 +22,18 @@ const puedeInformar = (etapa) =>
 // La fecha llega como '2026-11-20 15:00:00'; se muestra sin los segundos.
 const fechaHora = (valor) => String(valor).slice(0, 16).replace(' ', ' · ')
 
+// La entrevista se guarda como un solo texto: se separa para precargar el
+// formulario de reprogramación con lo que ya estaba agendado.
+const valoresDeLaEntrevista = (solicitud) => {
+  const [fecha, hora] = String(solicitud.fechaEntrevista ?? '').replace(' ', 'T').split('T')
+  return {
+    fecha: fecha ?? '',
+    hora: (hora ?? '').slice(0, 5),
+    duracionMin: 60,
+    entrevistador: solicitud.entrevistador ?? '',
+  }
+}
+
 function DetalleSolicitud({
   solicitud,
   onCerrar,
@@ -44,6 +56,7 @@ function DetalleSolicitud({
   const [errorDatos, setErrorDatos] = useState(null)
   const [datos, setDatos] = useState(null)
   const [agendando, setAgendando] = useState(false)
+  const [reprogramando, setReprogramando] = useState(false)
   const [evaluacion, setEvaluacion] = useState({
     fechaEvaluacion: solicitud.fechaEvaluacion ?? '',
     categoria: solicitud.categoria ?? '',
@@ -576,6 +589,18 @@ function DetalleSolicitud({
             </div>
           </div>
 
+          {puedeMover && !reprogramando && (
+            <button
+              type="button"
+              className="btn btn-nuevo mt-3"
+              disabled={guardando}
+              onClick={() => setReprogramando(true)}
+            >
+              <i className="bi bi-calendar2-check" aria-hidden="true" />
+              {' '}Reprogramar entrevista
+            </button>
+          )}
+
           {solicitud.meetUrl && (
             <p className="ruta mt-3 mb-0">
               <a
@@ -613,6 +638,19 @@ function DetalleSolicitud({
           onConfirmar={async (datosEntrevista) => {
             await onAgendar(solicitud.id, datosEntrevista)
             setAgendando(false)
+          }}
+        />
+      )}
+
+      {reprogramando && (
+        <FormularioEntrevista
+          reprogramando
+          evaluadores={evaluadores}
+          valoresIniciales={valoresDeLaEntrevista(solicitud)}
+          onCancelar={() => setReprogramando(false)}
+          onConfirmar={async (datosEntrevista) => {
+            await onAgendar(solicitud.id, datosEntrevista)
+            setReprogramando(false)
           }}
         />
       )}
