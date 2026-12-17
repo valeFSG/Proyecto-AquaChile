@@ -151,12 +151,18 @@ app.post('/api/publico/ofertas/:id/postulaciones', subida.single('cv'), async (r
     }
   }
 
+    // Cada aviso va por separado: que uno falle no debe impedir el otro.
   if (correoActivo()) {
     try {
       await avisarPostulante(postulacion, oferta)
+    } catch (error) {
+      console.error('No se pudo avisar al postulante:', error.message)
+    }
+
+    try {
       await avisarPostulacionNueva(postulacion, oferta)
     } catch (error) {
-      console.error('No se pudieron enviar los correos:', error.message)
+      console.error('No se pudo avisar al analista:', error.message)
     }
   }
 
